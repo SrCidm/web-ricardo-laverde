@@ -1,0 +1,111 @@
+---
+// Transición «Láminas» entre páginas (View Transitions entre documentos).
+// La página saliente se corta en 12 franjas verticales que suben con retardo
+// escalonado y dejan ver la nueva, quieta debajo. Total: 700 ms.
+// Sin soporte del navegador: navegación normal. Con reduced-motion: fundido de 150 ms.
+---
+
+<style is:global>
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 700ms;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-old(root) {
+    z-index: 2;
+  }
+
+  ::view-transition-new(root) {
+    z-index: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(root) {
+      animation-duration: 150ms;
+    }
+
+    ::view-transition-old(root) {
+      animation: slat-vt-fade 150ms ease both;
+    }
+  }
+
+  @keyframes slat-vt-fade {
+    to {
+      opacity: 0;
+    }
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    const STRIPS = 12;
+    const FRAMES = 24;
+    const DURATION = 700;
+    const STAGGER = 25; // ms entre franjas: 11 × 25 = 275 ms
+    const STRIP_TIME = DURATION - STAGGER * (STRIPS - 1);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Curva ease-in-out (cuártica): arranca y frena con suavidad.
+    const ease = (p) => (p < 0.5 ? 8 * p ** 4 : 1 - (-2 * p + 2) ** 4 / 2);
+    const r = (n) => Math.round(n * 100) / 100;
+
+    // Cada keyframe es un polígono con las 12 franjas. El borde inferior de la
+    // franja i sube según su propio retardo; las uniones van por el borde superior.
+    function keyframes() {
+      const frames = [];
+      for (let f = 0; f < FRAMES; f++) {
+        const t = (f / (FRAMES - 1)) * DURATION;
+        const pts = [];
+        for (let i = 0; i < STRIPS; i++) {
+          const local = Math.min(Math.max((t - i * STAGGER) / STRIP_TIME, 0), 1);
+          const y = r(100 * (1 - ease(local)));
+          const x0 = r((i * 100) / STRIPS);
+          const x1 = r(((i + 1) * 100) / STRIPS);
+          pts.push(`${x0}% 0%`, `${x0}% ${y}%`, `${x1}% ${y}%`, `${x1}% 0%`);
+        }
+        frames.push({ clipPath: `polygon(${pts.join(',')})`, offset: f / (FRAMES - 1) });
+      }
+      return frames;
+    }
+
+    // Página saliente: no hay transición al abrir el visor ni en anclas de la misma página.
+    window.addEventListener('pageswap', (event) => {
+      const vt = event.viewTransition;
+      if (!vt) return;
+      if (document.documentElement.dataset.lightbox === 'open') {
+        vt.skipTransition();
+        return;
+      }
+      const target = event.activation && event.activation.entry && event.activation.entry.url;
+      if (target) {
+        const url = new URL(target);
+        if (url.pathname === location.pathname && url.hash) vt.skipTransition();
+      }
+    });
+
+    // Página entrante: anima la captura de la página anterior.
+    window.addEventListener('pagereveal', (event) => {
+      const vt = event.viewTransition;
+      if (!vt || reduce.matches) return;
+      vt.ready
+        .then(() => {
+          document.documentElement.animate(keyframes(), {
+            duration: DURATION,
+            easing: 'linear',
+            fill: 'both',
+            pseudoElement: '::view-transition-old(root)',
+          });
+        })
+        .catch(() => {});
+    });
+  })();
+</script>
