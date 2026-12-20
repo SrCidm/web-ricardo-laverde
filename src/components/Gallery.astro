@@ -1,231 +1,341 @@
 ---
-// Gallery Component - Grid de obras con lightbox
+// Rejilla de obras desde la colección `obras` + visor (dialog nativo).
+import { getImage } from 'astro:assets';
+import ObraPicture from './ObraPicture.astro';
+import { getObras, obraAlt, series, tituloDe, medidasLabel } from '../lib/obras';
+import type { Lang } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
 
-import { getLangFromUrl, useTranslations } from '../i18n/ui';
-
-const lang = getLangFromUrl(Astro.url);
-const t = useTranslations(lang);
-
-// Generar array de 67 obras
-const totalObras = 67;
-const obras = Array.from({ length: totalObras }, (_, i) => ({
-  id: i + 1,
-  src: `/images/obras/obra-${String(i + 1).padStart(2, '0')}.jpeg`,
-  alt: `Obra ${i + 1} - Ricardo Laverde`,
-}));
-
-// Props opcionales para limitar cantidad mostrada
 interface Props {
+  lang: Lang;
   limit?: number;
-  showTitle?: boolean;
+  /** Cuántas imágenes iniciales se cargan sin lazy-loading. */
+  eager?: number;
 }
 
-const { limit, showTitle = true } = Astro.props;
+const { lang, limit, eager = 3 } = Astro.props;
+const t = useTranslations(lang);
+const todas = await getObras();
+const obras = limit ? todas.slice(0, limit) : todas;
 
-// Si hay límite, mostrar solo esas obras
-const displayObras = limit ? obras.slice(0, limit) : obras;
+const items = await Promise.all(
+  obras.map(async (obra) => {
+    const src = obra.data.imagenes[0];
+    const full = await getImage({ src, width: Math.min(src.width, 1600), format: 'webp' });
+    const serie = series[obra.data.serie];
+    return {
+      id: obra.id,
+      src,
+      full: full.src,
+      alt: obraAlt(obra, lang),
+      titulo: tituloDe(obra, lang),
+      numero: obra.data.numero,
+      serie: obra.data.serie,
+      serieNombre: serie.nombre,
+      color: serie.color,
+      detalle: medidasLabel(obra, lang),
+    };
+  }),
+);
 ---
 
-<section id="obras" class="py-24 md:py-32 bg-laverde-gray">
-  <div class="section-container">
-    
-    {showTitle && (
-      <div class="text-center mb-16 animate-on-scroll">
-        <h2 class="section-title mx-auto">{t('works.title')}</h2>
-        <p class="text-laverde-white/60 mt-6 max-w-2xl mx-auto">
-          {t('works.subtitle')}
-        </p>
-      </div>
-    )}
-    
-    <!-- Grid de obras -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-16">
-      {displayObras.map((obra, index) => (
-        <div 
-          class="artwork-card aspect-square animate-on-scroll cursor-pointer"
+<ul class="obras-grid" role="list">
+  {
+    items.map((item, index) => (
+      <li class="obra">
+        <button
+          type="button"
+          class="obra-open"
           data-index={index}
-          style={`animation-delay: ${(index % 8) * 50}ms`}
+          data-full={item.full}
+          data-alt={item.alt}
+          data-titulo={item.titulo}
+          data-numero={item.numero}
+          data-serie={item.serieNombre}
+          data-detalle={item.detalle}
+          aria-label={`${t('works.open')}: ${item.alt}`}
+          aria-haspopup="dialog"
         >
-          <img 
-            src={obra.src} 
-            alt={obra.alt}
-            loading={index < 8 ? "eager" : "lazy"}
-            decoding="async"
-            class="w-full h-full object-cover transition-transform duration-700 ease-out"
+          <ObraPicture
+            src={item.src}
+            alt=""
+            sizes="(min-width: 1280px) 23vw, (min-width: 1024px) 30vw, (min-width: 640px) 46vw, 92vw"
+            loading={index < eager ? 'eager' : 'lazy'}
+            class="obra-img"
           />
-          <div class="artwork-card-overlay">
-            <div class="w-full flex justify-between items-end">
-              <span class="text-sm font-display">Obra {obra.id}</span>
-              <svg class="w-5 h-5 text-laverde-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      ))}
+        </button>
+        <p class="obra-caption">
+          <span class="obra-num tabular">{item.numero}</span>
+          <span class="obra-serie">
+            <span class={`swatch swatch-${item.serie}`} aria-hidden="true" />
+            {item.serieNombre}
+          </span>
+        </p>
+      </li>
+    ))
+  }
+</ul>
+
+<dialog id="obra-viewer" class="viewer" aria-label={t('lightbox.label')}>
+  <div class="viewer-inner">
+    <figure class="viewer-figure">
+      <img id="viewer-img" src="" alt="" class="viewer-img" decoding="async" />
+      <figcaption class="viewer-caption">
+        <span id="viewer-titulo" class="viewer-titulo font-display"></span>
+        <span id="viewer-meta" class="viewer-meta"></span>
+      </figcaption>
+    </figure>
+    <div class="viewer-controls">
+      <button type="button" class="viewer-btn" data-viewer="prev" aria-label={t('lightbox.prev')}>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.75" /></svg>
+      </button>
+      <span id="viewer-count" class="viewer-count tabular" aria-live="polite"></span>
+      <button type="button" class="viewer-btn" data-viewer="next" aria-label={t('lightbox.next')}>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.75" /></svg>
+      </button>
     </div>
-    
-    {limit && limit < totalObras && (
-      <div class="text-center mt-12">
-        <a href="/obras" class="btn-secondary">
-          {t('works.viewAll')} ({totalObras})
-        </a>
-      </div>
-    )}
+    <button type="button" class="viewer-btn viewer-close" data-viewer="close" aria-label={t('lightbox.close')}>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" /></svg>
+    </button>
   </div>
-</section>
-
-<!-- Lightbox Modal -->
-<div 
-  id="lightbox" 
-  class="fixed inset-0 z-50 bg-laverde-black/95 opacity-0 pointer-events-none transition-opacity duration-300"
-  aria-hidden="true"
->
-  <!-- Botón cerrar -->
-  <button 
-    id="lightbox-close"
-    class="absolute top-6 right-6 z-10 w-12 h-12 flex items-center justify-center text-laverde-white/70 hover:text-laverde-white transition-colors"
-    aria-label="Cerrar"
-  >
-    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  </button>
-  
-  <!-- Navegación -->
-  <button 
-    id="lightbox-prev"
-    class="absolute left-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 flex items-center justify-center text-laverde-white/70 hover:text-laverde-white transition-colors"
-    aria-label="Anterior"
-  >
-    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19l-7-7 7-7" />
-    </svg>
-  </button>
-  
-  <button 
-    id="lightbox-next"
-    class="absolute right-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 flex items-center justify-center text-laverde-white/70 hover:text-laverde-white transition-colors"
-    aria-label="Siguiente"
-  >
-    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5l7 7-7 7" />
-    </svg>
-  </button>
-  
-  <!-- Contenedor de imagen -->
-  <div class="absolute inset-0 flex items-center justify-center p-12 md:p-20">
-    <img 
-      id="lightbox-image" 
-      src="" 
-      alt=""
-      class="max-w-full max-h-full object-contain transition-transform duration-300"
-    />
-  </div>
-  
-  <!-- Contador -->
-  <div class="absolute bottom-6 left-1/2 -translate-x-1/2 text-laverde-white/50 text-sm font-body">
-    <span id="lightbox-counter">1 / 67</span>
-  </div>
-</div>
-
-<script define:vars={{ totalObras }}>
-  // Lightbox functionality
-  const lightbox = document.getElementById('lightbox');
-  const lightboxImage = document.getElementById('lightbox-image');
-  const lightboxCounter = document.getElementById('lightbox-counter');
-  const lightboxClose = document.getElementById('lightbox-close');
-  const lightboxPrev = document.getElementById('lightbox-prev');
-  const lightboxNext = document.getElementById('lightbox-next');
-  const artworkCards = document.querySelectorAll('.artwork-card');
-  
-  let currentIndex = 0;
-  
-  // Generar URL de imagen
-  function getImageUrl(index) {
-    const num = String(index + 1).padStart(2, '0');
-    return `/images/obras/obra-${num}.jpeg`;
-  }
-  
-  // Abrir lightbox
-  function openLightbox(index) {
-    currentIndex = index;
-    updateLightboxImage();
-    lightbox.classList.remove('opacity-0', 'pointer-events-none');
-    lightbox.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('overflow-hidden');
-  }
-  
-  // Cerrar lightbox
-  function closeLightbox() {
-    lightbox.classList.add('opacity-0', 'pointer-events-none');
-    lightbox.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('overflow-hidden');
-  }
-  
-  // Actualizar imagen
-  function updateLightboxImage() {
-    lightboxImage.src = getImageUrl(currentIndex);
-    lightboxImage.alt = `Obra ${currentIndex + 1} - Ricardo Laverde`;
-    lightboxCounter.textContent = `${currentIndex + 1} / ${totalObras}`;
-  }
-  
-  // Navegación
-  function goToPrev() {
-    currentIndex = currentIndex > 0 ? currentIndex - 1 : totalObras - 1;
-    updateLightboxImage();
-  }
-  
-  function goToNext() {
-    currentIndex = currentIndex < totalObras - 1 ? currentIndex + 1 : 0;
-    updateLightboxImage();
-  }
-  
-  // Event listeners
-  artworkCards.forEach((card, index) => {
-    card.addEventListener('click', () => openLightbox(index));
-  });
-  
-  lightboxClose?.addEventListener('click', closeLightbox);
-  lightboxPrev?.addEventListener('click', goToPrev);
-  lightboxNext?.addEventListener('click', goToNext);
-  
-  // Click fuera de la imagen cierra
-  lightbox?.addEventListener('click', (e) => {
-    if (e.target === lightbox || e.target.parentElement === lightbox) {
-      closeLightbox();
-    }
-  });
-  
-  // Keyboard navigation
-  document.addEventListener('keydown', (e) => {
-    if (lightbox?.classList.contains('pointer-events-none')) return;
-    
-    if (e.key === 'Escape') closeLightbox();
-    if (e.key === 'ArrowLeft') goToPrev();
-    if (e.key === 'ArrowRight') goToNext();
-  });
-</script>
+</dialog>
 
 <style>
-  /* Hover effect para las cards */
-  .artwork-card:hover img {
-    transform: scale(1.05);
+  .obras-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: clamp(2rem, 4vw, 3.5rem) clamp(1rem, 2.5vw, 2rem);
   }
-  
-  /* Lightbox image zoom on load */
-  #lightbox-image {
-    animation: lightboxZoomIn 0.3s ease-out;
+
+  .obra-open {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: theme('colors.gris / 12%');
+    cursor: zoom-in;
   }
-  
-  @keyframes lightboxZoomIn {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
+
+  .obra-open :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 200ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .obra-open:hover :global(img) {
+      opacity: 0.88;
     }
-    to {
-      opacity: 1;
-      transform: scale(1);
+  }
+
+  .obra-caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+    color: theme('colors.gris');
+  }
+
+  .obra-num {
+    font-family: theme('fontFamily.display');
+    font-weight: 600;
+    font-stretch: 110%;
+    color: theme('colors.grafito');
+  }
+
+  .obra-serie {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+
+  .swatch-luz {
+    background: theme('colors.led');
+  }
+  .swatch-relieves {
+    background: theme('colors.relieve');
+  }
+  .swatch-laminas {
+    background: theme('colors.agua');
+    box-shadow: inset 0 0 0 1px theme('colors.gris / 35%');
+  }
+  .swatch-orfebreria {
+    background: theme('colors.grafito');
+  }
+
+  /* Visor */
+  .viewer {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: theme('colors.noche');
+    color: theme('colors.pared');
+    opacity: 0;
+    transition:
+      opacity 180ms ease,
+      overlay 180ms allow-discrete,
+      display 180ms allow-discrete;
+  }
+
+  .viewer[open] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .viewer[open] {
+      opacity: 0;
+    }
+  }
+
+  .viewer::backdrop {
+    background: theme('colors.noche');
+  }
+
+  .viewer-inner {
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    height: 100%;
+    padding: 4rem 1rem 1rem;
+  }
+
+  @media (min-width: 768px) {
+    .viewer-inner {
+      padding: 4.5rem 2.5rem 1.5rem;
+    }
+  }
+
+  .viewer-figure {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 1rem;
+    min-height: 0;
+  }
+
+  .viewer-img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+
+  .viewer-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+    color: rgb(232 233 229 / 0.8);
+  }
+
+  .viewer-titulo {
+    color: theme('colors.pared');
+    font-weight: 600;
+    font-stretch: 112%;
+    font-size: 1.125rem;
+  }
+
+  .viewer-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    padding-top: 0.75rem;
+  }
+
+  .viewer-count {
+    min-width: 5ch;
+    text-align: center;
+    font-family: theme('fontFamily.display');
+  }
+
+  .viewer-btn {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: theme('colors.pared');
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .viewer-btn:active {
+    transform: scale(0.94);
+  }
+
+  .viewer-close {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+
+  .viewer :focus-visible {
+    outline-color: theme('colors.agua');
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .viewer {
+      transition-duration: 150ms;
     }
   }
 </style>
+
+<script>
+  const dialog = document.getElementById('obra-viewer') as HTMLDialogElement | null;
+  const img = document.getElementById('viewer-img') as HTMLImageElement | null;
+  const titulo = document.getElementById('viewer-titulo');
+  const meta = document.getElementById('viewer-meta');
+  const count = document.getElementById('viewer-count');
+  const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('.obra-open'));
+  let current = 0;
+
+  function show(index: number) {
+    if (!img || !triggers.length) return;
+    current = (index + triggers.length) % triggers.length;
+    const d = triggers[current].dataset;
+    img.src = d.full ?? '';
+    img.alt = d.alt ?? '';
+    if (titulo) titulo.textContent = d.titulo ?? '';
+    if (meta) meta.textContent = `${d.numero}, ${d.serie}. ${d.detalle}.`;
+    if (count) count.textContent = `${current + 1} / ${triggers.length}`;
+  }
+
+  function open(index: number) {
+    if (!dialog) return;
+    // Marca para que la transición entre páginas no se dispare con el visor abierto
+    document.documentElement.dataset.lightbox = 'open';
+    show(index);
+    dialog.showModal();
+  }
+
+  triggers.forEach((btn, i) => btn.addEventListener('click', () => open(i)));
+
+  dialog?.addEventListener('close', () => {
+    delete document.documentElement.dataset.lightbox;
+    triggers[current]?.focus();
+  });
+
+  dialog?.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const action = target.closest<HTMLElement>('[data-viewer]')?.dataset.viewer;
+    if (action === 'prev') show(current - 1);
+    else if (action === 'next') show(current + 1);
+    else if (action === 'close' || target === dialog || target.classList.contains('viewer-inner')) dialog.close();
+  });
+
+  dialog?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') show(current - 1);
+    if (e.key === 'ArrowRight') show(current + 1);
+  });
+</script>
