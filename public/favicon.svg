@@ -1,20 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Fondo negro -->
-  <rect width="32" height="32" fill="#0A0A0A"/>
-  
-  <!-- Iniciales RL estilizadas -->
-  <text 
-    x="16" 
-    y="22" 
-    font-family="Georgia, serif" 
-    font-size="14" 
-    font-weight="500"
-    fill="#FAFAFA" 
-    text-anchor="middle"
-  >
-    RL
-  </text>
-  
-  <!-- Línea decorativa azul (referencia al arte cinético) -->
-  <line x1="6" y1="26" x2="26" y2="26" stroke="#0066FF" stroke-width="1"/>
+  <!-- Láminas: seis placas verticales desplazadas en onda -->
+  <rect width="32" height="32" fill="#E8E9E5"/>
+  <g fill="#1B1C20">
+    <rect x="4" y="10" width="3" height="14"/>
+    <rect x="8.2" y="7.6" width="3" height="14"/>
+    <rect x="12.4" y="6.4" width="3" height="14"/>
+    <rect x="16.6" y="7.2" width="3" height="14"/>
+    <rect x="20.8" y="9.6" width="3" height="14"/>
+  </g>
+  <rect x="25" y="11.8" width="3" height="14" fill="#2B47E8"/>
 </svg>
