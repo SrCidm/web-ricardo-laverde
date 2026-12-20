@@ -1,0 +1,10 @@
+# Ficha RL-60. Rellenar solo con datos confirmados por el artista.
+numero: RL-60
+titulo: Sin título
+title_en: Untitled
+serie: laminas
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-60.jpeg

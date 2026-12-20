@@ -1,0 +1,10 @@
+# Ficha RL-29. Rellenar solo con datos confirmados por el artista.
+numero: RL-29
+titulo: Sin título
+title_en: Untitled
+serie: luz
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-29.jpeg

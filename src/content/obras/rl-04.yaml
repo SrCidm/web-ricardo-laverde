@@ -1,0 +1,10 @@
+# Ficha RL-04. Rellenar solo con datos confirmados por el artista.
+numero: RL-04
+titulo: Sin título
+title_en: Untitled
+serie: orfebreria
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-04.jpeg

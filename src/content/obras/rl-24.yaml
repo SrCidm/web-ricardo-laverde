@@ -1,0 +1,10 @@
+# Ficha RL-24. Rellenar solo con datos confirmados por el artista.
+numero: RL-24
+titulo: Sin título
+title_en: Untitled
+serie: laminas
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-24.jpeg

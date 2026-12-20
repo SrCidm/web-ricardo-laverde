@@ -1,0 +1,10 @@
+# Ficha RL-18. Rellenar solo con datos confirmados por el artista.
+numero: RL-18
+titulo: Sin título
+title_en: Untitled
+serie: relieves
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-18.jpeg

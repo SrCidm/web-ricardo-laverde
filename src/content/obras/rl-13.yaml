@@ -1,0 +1,10 @@
+# Ficha RL-13. Rellenar solo con datos confirmados por el artista.
+numero: RL-13
+titulo: Sin título
+title_en: Untitled
+serie: laminas
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-13.jpeg

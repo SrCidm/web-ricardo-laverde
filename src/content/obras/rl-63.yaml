@@ -1,0 +1,10 @@
+# Ficha RL-63. Rellenar solo con datos confirmados por el artista.
+numero: RL-63
+titulo: Sin título
+title_en: Untitled
+serie: luz
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-63.jpeg

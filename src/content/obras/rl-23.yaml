@@ -1,0 +1,10 @@
+# Ficha RL-23. Rellenar solo con datos confirmados por el artista.
+numero: RL-23
+titulo: Sin título
+title_en: Untitled
+serie: luz
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-23.jpeg

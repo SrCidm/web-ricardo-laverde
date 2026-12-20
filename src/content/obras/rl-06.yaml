@@ -1,0 +1,10 @@
+# Ficha RL-06. Rellenar solo con datos confirmados por el artista.
+numero: RL-06
+titulo: Sin título
+title_en: Untitled
+serie: orfebreria
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-06.jpeg

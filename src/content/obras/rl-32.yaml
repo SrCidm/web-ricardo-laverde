@@ -1,0 +1,10 @@
+# Ficha RL-32. Rellenar solo con datos confirmados por el artista.
+numero: RL-32
+titulo: Sin título
+title_en: Untitled
+serie: laminas
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-32.jpeg

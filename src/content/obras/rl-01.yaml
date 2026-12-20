@@ -1,0 +1,10 @@
+# Ficha RL-01. Rellenar solo con datos confirmados por el artista.
+numero: RL-01
+titulo: Sin título
+title_en: Untitled
+serie: orfebreria
+tecnica: ""
+estado: consultar
+destacada: false
+imagenes:
+  - ../../assets/obras/obra-01.jpeg
