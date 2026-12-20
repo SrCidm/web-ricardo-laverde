@@ -1,57 +1,32 @@
 /** @type {import('tailwindcss').Config} */
+// Sistema «Láminas»: la web se construye como las esculturas de metacrilato laminado.
 export default {
-  content: ['./src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue}'],
+  content: ['./src/**/*.{astro,html,js,ts,md}'],
   theme: {
     extend: {
-      // Paleta de colores inspirada en las obras de Ricardo Laverde
       colors: {
-        // Colores principales
-        'laverde': {
-          'blue': '#0066FF',      // Azul cinético (LEDs, elementos interactivos)
-          'red': '#E63B2E',       // Rojo escultural (CTAs, acentos)
-          'yellow': '#FFD700',    // Amarillo luz (highlights)
-          'black': '#0A0A0A',     // Negro galería (fondo principal)
-          'white': '#FAFAFA',     // Blanco puro (textos)
-          'gray': '#1A1A1A',      // Gris metacrilato (cards, overlays)
-          'gray-light': '#2A2A2A', // Gris claro (bordes, separadores)
-        },
+        pared: '#E8E9E5', // fondo
+        grafito: '#1B1C20', // texto y serie Orfebrería
+        gris: '#3D3F45', // texto secundario
+        noche: '#05070F', // sala oscura de la serie Luz
+        led: '#2B47E8', // serie Luz y foco
+        relieve: '#D8341E', // serie Relieves
+        agua: '#9FC3CF', // serie Láminas
       },
-      // Tipografías elegantes
       fontFamily: {
-        'display': ['Playfair Display', 'Georgia', 'serif'],     // Logo y títulos
-        'body': ['Inter', 'system-ui', 'sans-serif'],            // Cuerpo de texto
+        display: ['"Anybody Variable"', 'system-ui', 'sans-serif'],
+        body: ['"Literata Variable"', 'Georgia', 'serif'],
       },
-      // Animaciones personalizadas
-      animation: {
-        'fade-in': 'fadeIn 0.6s ease-out',
-        'slide-up': 'slideUp 0.6s ease-out',
-        'scale-in': 'scaleIn 0.4s ease-out',
+      transitionTimingFunction: {
+        out: 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'in-out': 'cubic-bezier(0.77, 0, 0.175, 1)',
       },
-      keyframes: {
-        fadeIn: {
-          '0%': { opacity: '0' },
-          '100%': { opacity: '1' },
-        },
-        slideUp: {
-          '0%': { opacity: '0', transform: 'translateY(20px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        scaleIn: {
-          '0%': { opacity: '0', transform: 'scale(0.95)' },
-          '100%': { opacity: '1', transform: 'scale(1)' },
-        },
-      },
-      // Espaciado extra para layouts de galería
-      spacing: {
-        '128': '32rem',
-        '144': '36rem',
-      },
-      // Aspect ratios para imágenes de obras
-      aspectRatio: {
-        'artwork': '4 / 5',
-        'landscape': '16 / 10',
+      zIndex: {
+        header: '30',
+        menu: '20', // bajo la cabecera para que el botón de cierre siga visible
+        dialog: '50',
       },
     },
   },
   plugins: [],
-}
+};

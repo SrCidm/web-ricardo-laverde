@@ -1,177 +1,160 @@
-/* 
-  Ricardo Laverde - Global Styles
-  Escultor Contemporáneo | Arte Cinético
-*/
+/* Ricardo Laverde Laguna — sistema «Láminas» */
 
-/* Google Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
-
-/* Tailwind Directives */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Base Styles */
 @layer base {
   html {
-    @apply scroll-smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
   }
 
   body {
-    @apply bg-laverde-black text-laverde-white font-body antialiased;
+    @apply bg-pared text-grafito font-body antialiased;
+    font-optical-sizing: auto;
+    font-size: 1.0625rem;
+    line-height: 1.65;
   }
 
-  /* Tipografía base */
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-display font-medium tracking-tight;
-  }
-
-  h1 {
-    @apply text-5xl md:text-6xl lg:text-7xl;
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-grafito;
+    font-weight: 650;
+    font-stretch: 112%;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
   }
 
   h2 {
-    @apply text-3xl md:text-4xl lg:text-5xl;
+    font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
   }
 
   h3 {
-    @apply text-2xl md:text-3xl;
+    font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
   }
 
   p {
-    @apply text-base md:text-lg leading-relaxed;
+    text-wrap: pretty;
   }
 
-  /* Links elegantes */
-  a {
-    @apply transition-colors duration-300;
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
-  /* Selección de texto con colores del artista */
   ::selection {
-    @apply bg-laverde-blue/30 text-laverde-white;
+    @apply bg-led text-pared;
   }
 
-  /* Scrollbar personalizada (para navegadores compatibles) */
-  ::-webkit-scrollbar {
-    @apply w-2;
+  :focus-visible {
+    outline: 2px solid theme('colors.led');
+    outline-offset: 3px;
+    border-radius: 1px;
   }
 
-  ::-webkit-scrollbar-track {
-    @apply bg-laverde-black;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply bg-laverde-gray-light rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-laverde-blue;
+  @media (prefers-reduced-motion: reduce) {
+    html:focus-within {
+      scroll-behavior: auto;
+    }
   }
 }
 
-/* Component Classes */
 @layer components {
-  /* Botón principal */
-  .btn-primary {
-    @apply px-6 py-3 bg-laverde-red text-laverde-white font-body font-medium 
-           rounded-none border border-laverde-red
-           hover:bg-transparent hover:text-laverde-red
-           transition-all duration-300 ease-out;
+  .wrap {
+    @apply mx-auto w-full max-w-[90rem] px-4 sm:px-6 lg:px-10;
   }
 
-  /* Botón secundario */
-  .btn-secondary {
-    @apply px-6 py-3 bg-transparent text-laverde-white font-body font-medium
-           border border-laverde-white
-           hover:bg-laverde-white hover:text-laverde-black
-           transition-all duration-300 ease-out;
+  .page-title {
+    font-size: clamp(3rem, 2rem + 5vw, 6rem);
+    font-stretch: 125%;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
-  /* Contenedor de sección */
-  .section-container {
-    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  .lede {
+    @apply text-gris;
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    line-height: 1.55;
+    max-width: 38ch;
   }
 
-  /* Título de sección con línea decorativa */
-  .section-title {
-    @apply font-display text-3xl md:text-4xl mb-8 relative inline-block;
+  .prose-body {
+    @apply text-gris;
+    max-width: 65ch;
   }
 
-  .section-title::after {
-    content: '';
-    @apply absolute -bottom-2 left-0 w-16 h-0.5 bg-laverde-red;
+  .prose-body strong {
+    @apply text-grafito font-semibold;
   }
 
-  /* Card de obra de arte */
-    .artwork-card {
-      @apply relative overflow-hidden cursor-pointer;
-    }
-
-    .artwork-card img {
-      @apply w-full h-full object-cover transition-transform duration-700 ease-out;
-    }
-
-    .artwork-card:hover img {
-      @apply scale-105;
-    }
-
-    .artwork-card-overlay {
-      @apply absolute inset-0 bg-gradient-to-t from-laverde-black/80 via-transparent to-transparent
-            opacity-0 transition-opacity duration-300
-            flex items-end p-6;
-    }
-
-    .artwork-card:hover .artwork-card-overlay {
-      @apply opacity-100;
-    }
-
-  /* Navegación elegante */
-  .nav-link {
-    @apply relative text-laverde-white/80 hover:text-laverde-white 
-           font-body text-sm uppercase tracking-widest
-           transition-colors duration-300;
+  /* Botón principal: placa sólida de grafito */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 bg-grafito px-6 py-3 font-display text-pared;
+    font-weight: 600;
+    font-stretch: 112%;
+    min-height: 2.75rem;
+    transition:
+      transform 160ms theme('transitionTimingFunction.out'),
+      background-color 200ms ease;
   }
 
-  .nav-link::after {
-    content: '';
-    @apply absolute -bottom-1 left-0 w-0 h-px bg-laverde-red
-           transition-all duration-300 ease-out;
+  .btn:hover {
+    @apply bg-gris;
   }
 
-  .nav-link:hover::after {
-    @apply w-full;
+  .btn:active {
+    transform: scale(0.97);
   }
 
-  /* Logo del artista */
-  .artist-logo {
-    @apply font-display text-2xl md:text-3xl tracking-wide;
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  /* Enlace de texto con subrayado que se tensa */
+  .link {
+    @apply text-grafito underline decoration-1 underline-offset-[0.25em];
+    text-decoration-color: theme('colors.gris');
+    transition: text-decoration-color 200ms ease;
+  }
+
+  .link:hover {
+    text-decoration-color: theme('colors.led');
+    @apply decoration-2;
+  }
+
+  /* Campos de formulario */
+  .field {
+    @apply block w-full border border-gris/40 bg-transparent px-4 py-3 text-grafito;
+    font: inherit;
+    min-height: 2.75rem;
+    transition: border-color 200ms ease;
+  }
+
+  .field:hover {
+    @apply border-gris;
+  }
+
+  .field:focus-visible {
+    @apply border-led;
+  }
+
+  .field::placeholder {
+    @apply text-gris;
+    opacity: 0.85;
+  }
+
+  .label {
+    @apply mb-2 block font-display text-[0.9375rem] text-grafito;
+    font-weight: 550;
+    font-stretch: 108%;
   }
 }
 
-/* Utility Classes */
 @layer utilities {
-  /* Efecto de texto con gradiente */
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-laverde-blue to-laverde-red;
-  }
-
-  /* Fondo con overlay oscuro */
-  .overlay-dark {
-    @apply relative;
-  }
-
-  .overlay-dark::before {
-    content: '';
-    @apply absolute inset-0 bg-laverde-black/60 z-10;
-  }
-
-  /* Animación de entrada para scroll */
-  .animate-on-scroll {
-    @apply opacity-0 translate-y-8 transition-all duration-700 ease-out;
-  }
-
-  .animate-on-scroll.is-visible {
-    @apply opacity-100 translate-y-0;
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }

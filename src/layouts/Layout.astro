@@ -1,93 +1,83 @@
 ---
-// Layout Principal - Ricardo Laverde
-// Incluye SEO, meta tags, fuentes y estructura base
+// Layout base: SEO, idiomas alternativos, fuentes autoalojadas y transición entre páginas.
+import '@fontsource-variable/anybody/wdth.css';
+import '@fontsource-variable/literata/opsz.css';
+import '@fontsource-variable/literata/opsz-italic.css';
+import anybodyLatin from '@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2?url';
+import literataLatin from '@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2?url';
+import '../styles/global.css';
+
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import SlatTransition from '../components/SlatTransition.astro';
+import { langs, routes, type Lang, type RouteKey } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
 
 interface Props {
-  title?: string;
+  title: string;
   description?: string;
+  lang: Lang;
+  /** Página en la tabla de rutas; sin ella no hay alternativas de idioma (404). */
+  page?: RouteKey;
   image?: string;
-  lang?: 'es' | 'en';
 }
 
-const {
-  title = 'Ricardo Laverde | Escultor Contemporáneo',
-  description = 'Escultor contemporáneo especializado en arte cinético, obras lumínicas y esculturas en metacrilato. Explora el espacio, la luz y la forma.',
-  image = '/images/og-image.jpg',
-  lang = 'es',
-} = Astro.props;
-
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const { title, lang, page, image = '/og-image.jpg' } = Astro.props;
+const t = useTranslations(lang);
+const description = Astro.props.description ?? t('site.description');
+const site = Astro.site!;
+const canonicalURL = new URL(Astro.url.pathname, site);
+const ogImage = new URL(image, site);
+const alternates = page ? langs.map((l) => ({ lang: l, href: new URL(routes[page][l], site).href })) : [];
 ---
 
 <!doctype html>
-<html lang={lang} class="scroll-smooth">
+<html lang={lang}>
   <head>
-    <!-- Meta básicos -->
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="generator" content={Astro.generator} />
-    
-    <!-- SEO -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalURL} />
-    
-    <!-- Open Graph / Facebook -->
+    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
+    {page && <link rel="alternate" hreflang="x-default" href={new URL(routes[page].es, site)} />}
+
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={t('site.name')} />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={image} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:locale" content={lang === 'es' ? 'es_ES' : 'en_US'} />
-    
-    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={image} />
-    
-    <!-- Favicon -->
+    <meta name="twitter:image" content={ogImage} />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    
-    <!-- Preconnect para Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    
-    <!-- Theme Color -->
-    <meta name="theme-color" content="#0A0A0A" />
-    
-    <!-- Idiomas alternativos -->
-    <link rel="alternate" hreflang="es" href={`${Astro.site}`} />
-    <link rel="alternate" hreflang="en" href={`${Astro.site}en/`} />
-    <link rel="alternate" hreflang="x-default" href={`${Astro.site}`} />
+    <meta name="theme-color" content="#E8E9E5" />
+
+    <link rel="preload" href={anybodyLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={literataLatin} as="font" type="font/woff2" crossorigin />
+
+    <SlatTransition />
   </head>
-  
-  <body class="bg-laverde-black text-laverde-white min-h-screen flex flex-col">
-    <!-- Contenido principal -->
-    <slot />
-    
-    <!-- Script para animaciones en scroll -->
-    <script>
-      // Intersection Observer para animaciones
-      const observerOptions = {
-        root: null,
-        rootMargin: '0px',
-        threshold: 0.1,
-      };
 
-      const observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-          }
-        });
-      }, observerOptions);
-
-      // Observar elementos con clase animate-on-scroll
-      document.querySelectorAll('.animate-on-scroll').forEach((el) => {
-        observer.observe(el);
-      });
-    </script>
+  <body class="flex min-h-screen flex-col">
+    <a
+      href="#contenido"
+      class="sr-only z-dialog bg-grafito px-4 py-3 text-pared focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+    >
+      {t('skip')}
+    </a>
+    <Header lang={lang} page={page} />
+    <main id="contenido" tabindex="-1" class="flex-1 outline-none">
+      <slot />
+    </main>
+    <Footer lang={lang} />
   </body>
 </html>

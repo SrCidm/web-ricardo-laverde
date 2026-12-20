@@ -1,0 +1,271 @@
+---
+// Hero «SlatName»: el apellido partido en 28 láminas verticales, como una
+// escultura de metacrilato laminado. Cada lámina contiene el texto completo
+// desplazado y recortado; todas juntas reconstruyen la palabra.
+// Movimiento: onda senoidal en translateY. La fase sigue al puntero (escritorio)
+// o al scroll (táctil). Con reduced-motion queda una ola fija.
+import type { Lang } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+
+const WORD = 'Laverde';
+const SLATS = 28;
+const AMPLITUDE = 22; // px en escritorio; se escala con el tamaño de letra
+const WAVE = (Math.PI * 2 * 1.15) / SLATS; // algo más de un periodo a lo ancho
+const REST_PHASE = 0.9;
+
+// Ola en reposo, calculada en servidor: es el estado sin JS y con reduced-motion.
+const slats = Array.from({ length: SLATS }, (_, i) => ({
+  i,
+  y: Math.sin(i * WAVE + REST_PHASE),
+}));
+---
+
+<section class="hero wrap" aria-labelledby="hero-title">
+  <h1 id="hero-title" class="sr-only">Ricardo Laverde Laguna</h1>
+
+  <div class="hero-name">
+    <p class="hero-first font-display" aria-hidden="true">Ricardo</p>
+    <div
+      class="slatname"
+      aria-hidden="true"
+      data-slatname
+      data-slats={SLATS}
+      data-wave={WAVE}
+      data-rest={REST_PHASE}
+      style={`--amp: ${AMPLITUDE}`}
+    >
+      <span class="slatname-ghost">{WORD}</span>
+      {
+        slats.map((s) => (
+          <div class="slat" style={`--i:${s.i};--y:${s.y.toFixed(4)}`}>
+            <span class="slat-text">{WORD}</span>
+          </div>
+        ))
+      }
+    </div>
+    <p class="hero-last font-display" aria-hidden="true">Laguna</p>
+  </div>
+
+  <div class="hero-copy">
+    <p class="lede">{t('hero.tagline')}</p>
+    <blockquote class="hero-quote">
+      <p>{lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}”`}</p>
+    </blockquote>
+  </div>
+</section>
+
+<style>
+  .hero {
+    display: grid;
+    align-content: end;
+    gap: clamp(2.5rem, 6vh, 4.5rem);
+    min-height: 86svh;
+    padding-top: 6rem;
+    padding-bottom: clamp(2.5rem, 7vh, 5rem);
+  }
+
+  .hero-name {
+    /* «Laverde» a 128 % de anchura mide 5,64 em: el tamaño se calcula para que
+       quepa en el ancho útil (viewport menos márgenes) desde 360 px. */
+    --gutter: 1.25rem;
+    --size: clamp(3.25rem, calc((100vw - 2 * var(--gutter)) / 5.75), 14rem);
+    display: grid;
+    justify-self: start;
+    width: max-content;
+    max-width: 100%;
+    font-size: var(--size);
+  }
+
+  @media (min-width: 640px) {
+    .hero-name {
+      --gutter: 1.75rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .hero-name {
+      --gutter: 2.75rem;
+    }
+  }
+
+  .hero-first,
+  .hero-last {
+    font-size: clamp(1.25rem, 0.28em, 2.75rem);
+    font-weight: 500;
+    font-stretch: 128%;
+    line-height: 1;
+    color: theme('colors.gris');
+  }
+
+  .hero-last {
+    text-align: right;
+  }
+
+  .slatname {
+    --pad: calc(var(--amp) * 1px);
+    position: relative;
+    display: inline-block;
+    font-family: theme('fontFamily.display');
+    font-weight: 700;
+    font-stretch: 128%;
+    line-height: 0.86;
+    letter-spacing: -0.02em;
+    color: theme('colors.grafito');
+    white-space: nowrap;
+    padding-block: var(--pad);
+    margin-block: calc(var(--pad) * -0.5);
+  }
+
+  .slatname-ghost {
+    visibility: hidden;
+  }
+
+  .slat {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--i) * 100% / 28);
+    width: calc(100% / 28);
+    overflow: hidden;
+    transform: translate3d(0, calc(var(--y) * var(--amp) * 1px), 0);
+  }
+
+  .slat-text {
+    position: absolute;
+    top: var(--pad);
+    left: calc(var(--i) * -100%);
+  }
+
+  @media (max-width: 640px) {
+    .slatname {
+      --amp: 12 !important;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .hero {
+      min-height: 100svh;
+    }
+  }
+
+  .hero-copy {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 40rem;
+  }
+
+  @media (min-width: 1024px) {
+    .hero-copy {
+      grid-template-columns: 1fr 1fr;
+      max-width: 62rem;
+      gap: 3rem;
+      align-items: start;
+    }
+  }
+
+  .hero-quote {
+    font-style: italic;
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    line-height: 1.5;
+    color: theme('colors.grafito');
+    max-width: 34ch;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .slatname[data-live] .slat {
+      will-change: transform;
+    }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-slatname]');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (root && !reduce.matches) {
+    const slats = Array.from(root.querySelectorAll<HTMLElement>('.slat'));
+    const wave = Number(root.dataset.wave);
+    const rest = Number(root.dataset.rest);
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const TAU = Math.PI * 2;
+
+    let amp = 22;
+    let phase = rest;
+    let target = rest;
+    let visible = true;
+    let raf = 0;
+    let last = 0;
+
+    const readAmp = () => {
+      amp = Number(getComputedStyle(root).getPropertyValue('--amp')) || 22;
+    };
+
+    const render = () => {
+      for (let i = 0; i < slats.length; i++) {
+        const y = Math.sin(i * wave + phase) * amp;
+        slats[i].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      }
+    };
+
+    // Suavizado independiente de la tasa de refresco: la ola persigue a su objetivo.
+    const tick = (now: number) => {
+      const dt = last ? Math.min(now - last, 64) : 16;
+      last = now;
+      const k = 1 - Math.exp(-dt / 140);
+      phase += (target - phase) * k;
+      render();
+      if (Math.abs(target - phase) > 0.0005 && visible) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        raf = 0;
+        last = 0;
+      }
+    };
+
+    const kick = () => {
+      if (!raf && visible) raf = requestAnimationFrame(tick);
+    };
+
+    const onPointer = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      target = rest + (e.clientX / window.innerWidth) * TAU * 1.25;
+      kick();
+    };
+
+    const onScroll = () => {
+      target = rest + (window.scrollY / Math.max(window.innerHeight, 1)) * TAU;
+      kick();
+    };
+
+    const bind = () => {
+      window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('scroll', onScroll);
+      if (finePointer.matches) window.addEventListener('pointermove', onPointer, { passive: true });
+      else window.addEventListener('scroll', onScroll, { passive: true });
+    };
+
+    readAmp();
+    bind();
+    root.setAttribute('data-live', '');
+    finePointer.addEventListener('change', bind);
+    window.addEventListener('resize', readAmp, { passive: true });
+    reduce.addEventListener('change', () => {
+      if (reduce.matches) {
+        window.removeEventListener('pointermove', onPointer);
+        window.removeEventListener('scroll', onScroll);
+      }
+    });
+
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) kick();
+    }).observe(root);
+  }
+</script>
