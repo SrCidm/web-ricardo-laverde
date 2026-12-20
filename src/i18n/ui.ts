@@ -1,132 +1,84 @@
-// Sistema de internacionalización para Ricardo Laverde Web
-// Idiomas: Español (default) | English
-
-export const languages = {
-  es: 'Español',
-  en: 'English',
-};
-
-export const defaultLang = 'es';
+// Textos compartidos de la interfaz. Los textos largos de cada página
+// viven junto a su componente en src/views/.
+import type { Lang } from './routes';
 
 export const ui = {
   es: {
-    // Navegación
+    'site.name': 'Ricardo Laverde Laguna',
+    'site.description':
+      'Escultor de Xàbia. Escultura cinética en metacrilato y luz: series Luz, Relieves, Láminas y Orfebrería.',
+    'skip': 'Saltar al contenido',
+
     'nav.home': 'Inicio',
-    'nav.works': 'Obras',
-    'nav.about': 'Sobre Mí',
-    'nav.exhibitions': 'Exposiciones',
-    'nav.contact': 'Contacto',
+    'nav.obras': 'Obras',
+    'nav.trayectoria': 'Trayectoria',
+    'nav.contacto': 'Contacto',
+    'nav.menu': 'Menú',
+    'nav.close': 'Cerrar menú',
+    'nav.main': 'Principal',
+    'lang.switch': 'English',
+    'lang.switch.short': 'EN',
 
-    // Hero
-    'hero.subtitle': 'Artista Contemporáneo',
-    'hero.cta': 'Explorar Obras',
+    'hero.tagline': 'Escultura cinética en metacrilato y luz, hecha en un taller de Xàbia.',
+    'hero.quote': 'Sueño puntos en el espacio y los conecto con líneas virtuales.',
 
-    // Secciones
     'works.title': 'Obras',
     'works.subtitle': 'Una exploración del espacio, la luz y la forma',
     'works.viewAll': 'Ver todas las obras',
-    'works.filter.all': 'Todas',
-    'works.filter.sculpture': 'Esculturas',
-    'works.filter.kinetic': 'Arte Cinético',
-    'works.filter.light': 'Luz y LED',
+    'works.open': 'Ampliar',
+    'works.serie': 'serie',
+    'works.medidas.consultar': 'Medidas a consultar',
 
-    // About
-    'about.title': 'Sobre el Artista',
-    'about.quote': '"Sueño puntos en el espacio y los conecto con líneas virtuales"',
-    'about.bio.intro': 'Ricardo Laverde es un escultor contemporáneo especializado en arte cinético y obras lumínicas.',
-    'about.bio.philosophy': 'Su trabajo explora la intersección entre la luz, el espacio y los materiales transparentes, creando piezas que desafían la percepción visual.',
-    'about.readMore': 'Conocer más',
+    'lightbox.label': 'Visor de obras',
+    'lightbox.close': 'Cerrar',
+    'lightbox.prev': 'Obra anterior',
+    'lightbox.next': 'Obra siguiente',
 
-    // Exposiciones
-    'exhibitions.title': 'Exposiciones',
-    'exhibitions.upcoming': 'Próximas',
-    'exhibitions.past': 'Anteriores',
-
-    // Contacto
-    'contact.title': 'Contacto',
-    'contact.subtitle': 'Para consultas sobre obras, exposiciones o colaboraciones',
-    'contact.form.name': 'Nombre',
-    'contact.form.email': 'Email',
-    'contact.form.message': 'Mensaje',
-    'contact.form.send': 'Enviar Mensaje',
     'contact.location': 'Jávea (Xàbia), Alicante, España',
-
-    // Footer
+    'contact.title': 'Contacto',
+    'footer.social': 'Redes',
     'footer.rights': 'Todos los derechos reservados',
-    'footer.design': ' ',
-
-    // Misc
-    'language.switch': 'EN',
-    'loading': 'Cargando...',
   },
-
   en: {
-    // Navigation
+    'site.name': 'Ricardo Laverde Laguna',
+    'site.description':
+      'Sculptor based in Xàbia. Kinetic sculpture in acrylic and light: the Luz, Relieves, Láminas and Orfebrería series.',
+    'skip': 'Skip to content',
+
     'nav.home': 'Home',
-    'nav.works': 'Works',
-    'nav.about': 'About',
-    'nav.exhibitions': 'Exhibitions',
-    'nav.contact': 'Contact',
+    'nav.obras': 'Works',
+    'nav.trayectoria': 'About',
+    'nav.contacto': 'Contact',
+    'nav.menu': 'Menu',
+    'nav.close': 'Close menu',
+    'nav.main': 'Main',
+    'lang.switch': 'Español',
+    'lang.switch.short': 'ES',
 
-    // Hero
-    'hero.subtitle': 'Contemporary Artist',
-    'hero.cta': 'Explore Works',
+    'hero.tagline': 'Kinetic sculpture in acrylic and light, made in a workshop in Xàbia.',
+    'hero.quote': 'I dream of points in space and connect them with virtual lines.',
 
-    // Sections
     'works.title': 'Works',
     'works.subtitle': 'An exploration of space, light and form',
     'works.viewAll': 'View all works',
-    'works.filter.all': 'All',
-    'works.filter.sculpture': 'Sculptures',
-    'works.filter.kinetic': 'Kinetic Art',
-    'works.filter.light': 'Light & LED',
+    'works.open': 'Enlarge',
+    'works.serie': 'series',
+    'works.medidas.consultar': 'Dimensions on request',
 
-    // About
-    'about.title': 'About the Artist',
-    'about.quote': '"I dream of points in space and connect them with virtual lines"',
-    'about.bio.intro': 'Ricardo Laverde is a contemporary sculptor specializing in kinetic art and light-based works.',
-    'about.bio.philosophy': 'His work explores the intersection between light, space and transparent materials, creating pieces that challenge visual perception.',
-    'about.readMore': 'Learn more',
+    'lightbox.label': 'Artwork viewer',
+    'lightbox.close': 'Close',
+    'lightbox.prev': 'Previous work',
+    'lightbox.next': 'Next work',
 
-    // Exhibitions
-    'exhibitions.title': 'Exhibitions',
-    'exhibitions.upcoming': 'Upcoming',
-    'exhibitions.past': 'Past',
-
-    // Contact
-    'contact.title': 'Contact',
-    'contact.subtitle': 'For inquiries about works, exhibitions or collaborations',
-    'contact.form.name': 'Name',
-    'contact.form.email': 'Email',
-    'contact.form.message': 'Message',
-    'contact.form.send': 'Send Message',
     'contact.location': 'Jávea (Xàbia), Alicante, Spain',
-
-    // Footer
+    'contact.title': 'Contact',
+    'footer.social': 'Social',
     'footer.rights': 'All rights reserved',
-    'footer.design': ' ',
-
-    // Misc
-    'language.switch': 'ES',
-    'loading': 'Loading...',
   },
 } as const;
 
-// Función helper para obtener traducciones
-export function getLangFromUrl(url: URL) {
-  const [, lang] = url.pathname.split('/');
-  if (lang in languages) return lang as keyof typeof languages;
-  return defaultLang;
-}
+export type UiKey = keyof (typeof ui)['es'];
 
-export function useTranslations(lang: keyof typeof ui) {
-  return function t(key: keyof typeof ui[typeof defaultLang]) {
-    return ui[lang][key] || ui[defaultLang][key];
-  }
-}
-
-// Helper para generar rutas en el idioma correcto
-export function getLocalizedPath(path: string, lang: keyof typeof languages) {
-  if (lang === defaultLang) return path;
-  return `/${lang}${path}`;
+export function useTranslations(lang: Lang) {
+  return (key: UiKey): string => ui[lang][key] ?? ui.es[key];
 }

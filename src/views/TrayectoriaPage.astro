@@ -1,0 +1,193 @@
+---
+// Trayectoria. En esta sesión muestra el contenido existente de «Sobre mí» / «About»,
+// tal cual estaba en cada idioma. La sesión 2 le dará contenido propio.
+import Layout from '../layouts/Layout.astro';
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import foto1 from '../assets/artista/ricardo-01.jpg';
+import foto2 from '../assets/artista/ricardo-02.jpg';
+import foto3 from '../assets/artista/ricardo-03.jpg';
+import foto4 from '../assets/artista/ricardo-04.jpg';
+import { routePath, type Lang } from '../i18n/routes';
+
+interface Props {
+  lang: Lang;
+}
+
+interface Bloque {
+  titulo?: string;
+  cita?: string;
+  parrafos: string[];
+  foto?: { src: ImageMetadata; alt: string };
+}
+
+const { lang } = Astro.props;
+
+const copy = {
+  es: {
+    title: 'Trayectoria | Ricardo Laverde Laguna',
+    description:
+      'Conoce a Ricardo Laverde, artista contemporáneo especializado en arte cinético. Formado en orfebrería y arquitectura, explora la luz, el espacio y los materiales transparentes.',
+    lede: 'Una vida dedicada a explorar la intersección entre la luz, el espacio y la forma.',
+    bloques: [
+      {
+        cita: '«El movimiento está en los ojos de quien observa, no en la pieza.»',
+        parrafos: [
+          'Mi nombre es <strong>Ricardo Laverde Laguna</strong>, soy un escultor contemporáneo especializado en arte cinético. Mi trabajo explora la intersección entre la luz, el espacio y los materiales transparentes, creando piezas que desafían la percepción visual del espectador.',
+        ],
+        foto: { src: foto1, alt: 'Ricardo Laverde en su estudio' },
+      },
+      {
+        titulo: 'Orígenes',
+        parrafos: [
+          'Hijo de un metalúrgico italiano conocido como <em>«Fabro»</em>, crecí rodeado del sonido del metal y la transformación de los materiales. Esta herencia artesanal sembró en mí una profunda conexión con el trabajo manual y la creación tridimensional.',
+          'Desde pequeño, observaba cómo mi padre transformaba el metal en formas funcionales y bellas. Esa fascinación por ver nacer algo de la nada nunca me abandonó.',
+        ],
+        foto: { src: foto2, alt: 'Ricardo Laverde trabajando' },
+      },
+      {
+        titulo: 'Formación',
+        parrafos: [
+          'Mi camino artístico comenzó en la <strong>orfebrería</strong>, donde aprendí la precisión y el detalle que caracterizan mi obra actual.',
+          'Posteriormente, mis estudios en <strong>arquitectura</strong> me proporcionaron una comprensión profunda del espacio, la luz y las estructuras que hoy definen mi lenguaje escultórico.',
+          'Esta combinación única de disciplinas me permite abordar cada obra desde múltiples perspectivas: la precisión del orfebre y la visión espacial del arquitecto.',
+        ],
+        foto: { src: foto3, alt: 'Ricardo Laverde con una de sus obras' },
+      },
+      {
+        titulo: 'El arte cinético',
+        parrafos: [
+          'Me inscribo en la tradición del <strong>cinetismo</strong>, un movimiento artístico que explora el movimiento y la percepción visual.',
+          'Mis obras no son estáticas; interactúan con la luz, el espacio y el espectador, creando experiencias visuales que cambian según el punto de vista y la iluminación.',
+          'Cada pieza invita a moverse, a descubrir nuevos ángulos, nuevas formas que emergen y desaparecen según la perspectiva del observador.',
+        ],
+        foto: { src: foto4, alt: 'Ricardo Laverde explicando su proceso' },
+      },
+      {
+        titulo: 'Materiales',
+        parrafos: [
+          'El <strong>plexiglass</strong>, el <strong>metacrilato</strong> y la <strong>luz LED</strong> son los protagonistas de mi obra. En los materiales transparentes encuentro posibilidades infinitas.',
+        ],
+      },
+      {
+        titulo: 'Filosofía',
+        parrafos: [
+          'Para mí, lo <strong>orgánico</strong> prevalece sobre lo rectilíneo. Mis formas fluyen, se curvan y danzan en el espacio. Cada pieza nace de puntos flotando en el vacío, conectados por líneas que solo yo puedo ver.',
+        ],
+      },
+    ] as Bloque[],
+    ctaTitle: '¿Quieres conocer más sobre mi trabajo?',
+    ctaText: 'Estoy disponible para consultas sobre obras, encargos personalizados y colaboraciones artísticas.',
+    ctaButton: 'Contactar',
+  },
+  en: {
+    title: 'About | Ricardo Laverde Laguna',
+    description:
+      'Meet Ricardo Laverde Laguna, contemporary artist specialized in kinetic art. Trained in goldsmithing and architecture, he explores light, space and transparent materials.',
+    lede: 'A life dedicated to exploring the intersection between light, space and form.',
+    bloques: [
+      {
+        cita: '“Movement is in the eyes of the beholder, not in the piece.”',
+        parrafos: [
+          "My name is <strong>Ricardo Laverde Laguna</strong>, I am a contemporary artist specialized in kinetic art. My work explores the intersection between light, space and transparent materials, creating pieces that challenge the viewer's visual perception.",
+        ],
+        foto: { src: foto1, alt: 'Ricardo Laverde Laguna in his studio' },
+      },
+      {
+        titulo: 'Origins',
+        parrafos: [
+          'Son of an Italian metalworker known as <em>“Fabro”</em>, I grew up surrounded by the sound of metal and the transformation of materials. This artisan heritage planted in me a deep connection with manual work and three-dimensional creation.',
+          'From a young age, I watched my father transform metal into functional and beautiful forms. That fascination with seeing something born from nothing never left me.',
+        ],
+        foto: { src: foto2, alt: 'Ricardo Laverde Laguna working' },
+      },
+      {
+        titulo: 'Training',
+        parrafos: [
+          'My artistic path began in <strong>goldsmithing</strong>, where I learned the precision and detail that characterize my current work.',
+          'Later, my studies in <strong>architecture</strong> gave me a deep understanding of space, light and structures that today define my sculptural language.',
+        ],
+        foto: { src: foto3, alt: 'Ricardo Laverde Laguna with one of his works' },
+      },
+      {
+        titulo: 'Kinetic art',
+        parrafos: [
+          'I inscribe myself in the tradition of <strong>kineticism</strong>, an artistic movement that explores movement and visual perception.',
+          'My works are not static; they interact with light, space and the viewer, creating visual experiences that change according to the point of view and lighting.',
+        ],
+        foto: { src: foto4, alt: 'Ricardo Laverde Laguna explaining his process' },
+      },
+    ] as Bloque[],
+    ctaTitle: 'Want to know more about my work?',
+    ctaText: "I'm available for inquiries about works, custom commissions and artistic collaborations.",
+    ctaButton: 'Contact',
+  },
+}[lang];
+
+const conFoto = copy.bloques.filter((b) => b.foto);
+const sinFoto = copy.bloques.filter((b) => !b.foto);
+---
+
+<Layout title={copy.title} description={copy.description} lang={lang} page="trayectoria">
+  <section class="wrap pb-16 pt-28 md:pb-24 md:pt-40" aria-labelledby="page-title">
+    <h1 id="page-title" class="page-title max-w-[14ch]">Ricardo Laverde Laguna</h1>
+    <p class="lede mt-6">{copy.lede}</p>
+  </section>
+
+  {
+    conFoto.map((b, i) => (
+      <section class="wrap grid items-center gap-10 py-12 md:grid-cols-12 md:gap-12 md:py-20">
+        <div class:list={['md:col-span-5', i % 2 ? 'md:order-1' : 'md:order-2 md:col-start-8']}>
+          <Picture
+            src={b.foto!.src}
+            alt={b.foto!.alt}
+            formats={['avif', 'webp']}
+            widths={[480, 960]}
+            sizes="(min-width: 768px) 38vw, 92vw"
+            class="w-full"
+          />
+        </div>
+        <div class:list={['space-y-5', i % 2 ? 'md:order-2 md:col-span-6 md:col-start-7' : 'md:order-1 md:col-span-6']}>
+          {b.titulo && <h2>{b.titulo}</h2>}
+          {b.cita && (
+            <blockquote class="text-2xl italic leading-snug text-grafito md:text-[1.75rem]">
+              <p>{b.cita}</p>
+            </blockquote>
+          )}
+          <div class="prose-body space-y-4">
+            {b.parrafos.map((p) => (
+              <p set:html={p} />
+            ))}
+          </div>
+        </div>
+      </section>
+    ))
+  }
+
+  {
+    sinFoto.length > 0 && (
+      <section class="wrap grid gap-12 py-12 md:grid-cols-2 md:py-20">
+        {sinFoto.map((b) => (
+          <div class="space-y-4 border-t border-gris/25 pt-8">
+            <h2 class="text-[clamp(1.5rem,1.2rem+1vw,2rem)]">{b.titulo}</h2>
+            <div class="prose-body space-y-4">
+              {b.parrafos.map((p) => (
+                <p set:html={p} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+    )
+  }
+
+  <section class="wrap pb-24 pt-12 md:pb-32" aria-labelledby="cta-title">
+    <div class="border-t border-gris/25 pt-12 md:flex md:items-end md:justify-between md:gap-12">
+      <div class="max-w-2xl">
+        <h2 id="cta-title">{copy.ctaTitle}</h2>
+        <p class="lede mt-4">{copy.ctaText}</p>
+      </div>
+      <a href={routePath('contacto', lang)} class="btn mt-8 shrink-0 md:mt-0">{copy.ctaButton}</a>
+    </div>
+  </section>
+</Layout>

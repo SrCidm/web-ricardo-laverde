@@ -1,0 +1,151 @@
+---
+import Layout from '../layouts/Layout.astro';
+import type { Lang } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const ACCESS_KEY = import.meta.env.PUBLIC_WEB3FORMS_ACCESS_KEY;
+
+const copy = {
+  es: {
+    title: 'Contacto | Ricardo Laverde Laguna',
+    description: 'Contacta con Ricardo Laverde Laguna para consultas sobre obras o colaboraciones.',
+    heading: 'Contacto',
+    lede: 'Para consultas sobre obras disponibles o colaboraciones artísticas.',
+    subject: 'Nuevo mensaje desde la Web',
+    fromName: 'Web Ricardo Laverde',
+    name: 'Nombre',
+    email: 'Email',
+    interest: 'Interés',
+    options: [
+      ['adquisicion', 'Adquisición de obra'],
+      ['exposicion', 'Colaboración / Exposición'],
+      ['otros', 'Otros'],
+    ],
+    message: 'Mensaje',
+    placeholder: 'Escribe tu mensaje aquí...',
+    required: 'obligatorio',
+    send: 'Enviar mensaje',
+    sending: 'Enviando...',
+    ok: '¡Gracias! Tu mensaje ha sido enviado con éxito.',
+    error: 'Error al enviar. Inténtalo de nuevo.',
+    network: 'Algo salió mal. Por favor, inténtalo de nuevo.',
+  },
+  en: {
+    title: 'Contact | Ricardo Laverde Laguna',
+    description: 'Contact Ricardo Laverde Laguna for inquiries about artworks or collaborations.',
+    heading: 'Contact',
+    lede: 'For inquiries regarding available works or artistic collaborations.',
+    subject: 'New Website Message',
+    fromName: 'Ricardo Laverde Web',
+    name: 'Name',
+    email: 'Email',
+    interest: 'Interest',
+    options: [
+      ['acquisition', 'Artwork acquisition'],
+      ['exhibition', 'Collaboration / Exhibition'],
+      ['others', 'Others'],
+    ],
+    message: 'Message',
+    placeholder: 'Write your message here...',
+    required: 'required',
+    send: 'Send message',
+    sending: 'Sending...',
+    ok: 'Thank you! Your message has been sent successfully.',
+    error: 'Error sending message. Please try again.',
+    network: 'Something went wrong. Please try again.',
+  },
+}[lang];
+---
+
+<Layout title={copy.title} description={copy.description} lang={lang} page="contacto">
+  <section class="wrap grid gap-14 pb-24 pt-28 md:grid-cols-12 md:pb-32 md:pt-40" aria-labelledby="page-title">
+    <div class="md:col-span-5">
+      <h1 id="page-title" class="page-title">{copy.heading}</h1>
+      <p class="lede mt-6">{copy.lede}</p>
+      <p class="prose-body mt-8">
+        <a href="mailto:laverdelaguna633@gmail.com" class="link break-all">laverdelaguna633@gmail.com</a>
+        <br />
+        {t('contact.location')}
+      </p>
+    </div>
+
+    <form
+      id="contact-form"
+      class="space-y-6 md:col-span-6 md:col-start-7"
+      data-sending={copy.sending}
+      data-ok={copy.ok}
+      data-error={copy.error}
+      data-network={copy.network}
+    >
+      <input type="hidden" name="access_key" value={ACCESS_KEY} />
+      <input type="hidden" name="subject" value={copy.subject} />
+      <input type="hidden" name="from_name" value={copy.fromName} />
+      <input type="checkbox" name="botcheck" class="hidden" tabindex="-1" autocomplete="off" />
+
+      <div class="grid gap-6 sm:grid-cols-2">
+        <div>
+          <label for="name" class="label">{copy.name} <span class="text-gris">({copy.required})</span></label>
+          <input type="text" id="name" name="name" required autocomplete="name" class="field" />
+        </div>
+        <div>
+          <label for="email" class="label">{copy.email} <span class="text-gris">({copy.required})</span></label>
+          <input type="email" id="email" name="email" required autocomplete="email" class="field" />
+        </div>
+      </div>
+
+      <div>
+        <label for="interest" class="label">{copy.interest}</label>
+        <select id="interest" name="interest" class="field">
+          {copy.options.map(([value, label]) => <option value={value}>{label}</option>)}
+        </select>
+      </div>
+
+      <div>
+        <label for="message" class="label">{copy.message} <span class="text-gris">({copy.required})</span></label>
+        <textarea id="message" name="message" rows="6" required class="field" placeholder={copy.placeholder}></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-6">
+        <button type="submit" id="submit-btn" class="btn">{copy.send}</button>
+        <p id="result" class="text-grafito" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </section>
+</Layout>
+
+<script>
+  const form = document.getElementById('contact-form') as HTMLFormElement | null;
+  const result = document.getElementById('result');
+  const btn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!result || !btn) return;
+    const d = form.dataset;
+    btn.disabled = true;
+    result.textContent = d.sending ?? '';
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      if (response.ok) {
+        result.textContent = d.ok ?? '';
+        form.reset();
+      } else {
+        result.textContent = d.error ?? '';
+      }
+    } catch {
+      result.textContent = d.network ?? '';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>

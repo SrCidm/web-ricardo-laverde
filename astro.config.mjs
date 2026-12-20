@@ -1,54 +1,53 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { loadEnv } from 'vite';
 import tailwind from '@astrojs/tailwind';
 import sitemap from '@astrojs/sitemap';
 
-// https://astro.build/config
+// URL pública del sitio (canonical, OG, hreflang, sitemap, robots.txt).
+// Orden: PUBLIC_SITE_URL → dominio de producción de Vercel → URL del deployment → local.
+// No se fija ningún dominio propio hasta que esté decidido: bastará con definir PUBLIC_SITE_URL.
+const mode = process.argv.includes('dev') ? 'development' : 'production';
+const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
+
+function resolveSite() {
+  if (env.PUBLIC_SITE_URL) return env.PUBLIC_SITE_URL;
+  if (env.VERCEL_ENV === 'production' && env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  if (env.VERCEL_URL) return `https://${env.VERCEL_URL}`;
+  return 'http://localhost:4321';
+}
+
 export default defineConfig({
-  site: 'https://ricardolaverde.com',
-  
-  // Integraciones
+  site: resolveSite(),
+
   integrations: [
-    tailwind(),
-    // Sitemap automático
-    sitemap({
-      // Configuración opcional
-      i18n: {
-        defaultLocale: 'es',
-        locales: {
-          es: 'es-ES',
-          en: 'en-US',
-        },
-      },
-      // Excluir páginas si es necesario
-      filter: (page) => !page.includes('/404'),
-    }),
+    // global.css ya incluye las directivas de Tailwind
+    tailwind({ applyBaseStyles: false }),
+    // Las alternativas de idioma van en el <head> de cada página (slugs localizados)
+    sitemap({ filter: (page) => !page.includes('/404') }),
   ],
-  
-  // Output estático para Vercel
+
+  i18n: {
+    locales: ['es', 'en'],
+    defaultLocale: 'es',
+    routing: { prefixDefaultLocale: false },
+  },
+
   output: 'static',
-  
-  // Configuración de build
+
   build: {
     assets: '_assets',
-    inlineStylesheets: 'auto',
+    // Una sola hoja (~6 kB comprimida): inline para no bloquear el primer render en móvil
+    inlineStylesheets: 'always',
   },
-  
-  // Configuración del servidor de desarrollo
+
   server: {
     port: 4321,
     host: true,
   },
-  
-  // Configuración de imágenes
-  image: {
-    domains: [],
-    service: {
-      entrypoint: 'astro/assets/services/sharp',
-    },
-  },
-  
-  // Prefetch de páginas
+
   prefetch: {
     prefetchAll: true,
   },

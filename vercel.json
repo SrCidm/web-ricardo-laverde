@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    { "source": "/sobre-mi", "destination": "/trayectoria/", "statusCode": 301 },
+    { "source": "/sobre-mi/", "destination": "/trayectoria/", "statusCode": 301 },
+    { "source": "/exposiciones", "destination": "/trayectoria/", "statusCode": 301 },
+    { "source": "/exposiciones/", "destination": "/trayectoria/", "statusCode": 301 },
+    { "source": "/en/exhibitions", "destination": "/en/about/", "statusCode": 301 },
+    { "source": "/en/exhibitions/", "destination": "/en/about/", "statusCode": 301 }
+  ]
+}

@@ -1,0 +1,36 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Gallery from '../components/Gallery.astro';
+import type { Lang } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+
+const copy = {
+  es: {
+    title: 'Obras | Ricardo Laverde Laguna',
+    description:
+      'Explora la colección completa de esculturas y obras de arte cinético de Ricardo Laverde Laguna. Metacrilato, luz LED y formas que desafían la percepción.',
+  },
+  en: {
+    title: 'Works | Ricardo Laverde Laguna',
+    description:
+      'Explore the complete collection of sculptures and kinetic artworks by Ricardo Laverde Laguna. Methacrylate, LED light and forms that challenge perception.',
+  },
+}[lang];
+---
+
+<Layout title={copy.title} description={copy.description} lang={lang} page="obras">
+  <section class="wrap pb-24 pt-28 md:pb-32 md:pt-40" aria-labelledby="page-title">
+    <header class="mb-12 md:mb-16">
+      <h1 id="page-title" class="page-title">{t('works.title')}</h1>
+      <p class="lede mt-4">{t('works.subtitle')}</p>
+    </header>
+    <Gallery lang={lang} eager={3} />
+  </section>
+</Layout>
