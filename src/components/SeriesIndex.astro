@@ -1,0 +1,100 @@
+---
+// Índice de series tras «luces de sala»: cuatro líneas tipográficas que llevan a
+// cada capítulo. Los conteos son piezas únicas de la colección.
+import { contarPorSerie, series } from '../lib/obras';
+import { capitulos } from '../data/capitulos';
+import type { Lang } from '../i18n/routes';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const cuenta = await contarPorSerie();
+const titulo = lang === 'es' ? 'Series' : 'Series';
+const obras = (n: number) => (lang === 'es' ? `${n} obras` : `${n} works`);
+// Cada serie con su anchura del eje wdth de Anybody: la tipografía también se lamina
+const anchura: Record<string, number> = { relieves: 150, laminas: 62, orfebreria: 110, luz: 128 };
+---
+
+<section class="series-index wrap" aria-labelledby="series-title" data-header-tone="light">
+  <h2 id="series-title" class="sr-only">{titulo}</h2>
+  <ol class="series-list">
+    {
+      capitulos.map(({ serie }) => (
+        <li>
+          <a href={`#serie-${serie}`} class="series-link">
+            <span class="series-name font-display" style={`font-stretch:${anchura[serie]}%`}>
+              {series[serie].nombre}
+            </span>
+            <span class="series-count">
+              <span class={`swatch swatch-${serie}`} aria-hidden="true" />
+              {obras(cuenta[serie])}
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<style>
+  .series-index {
+    padding-block: clamp(3rem, 8vh, 5rem);
+  }
+
+  .series-list {
+    border-top: 1px solid theme('colors.gris / 25%');
+  }
+
+  .series-link {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    padding-block: clamp(0.75rem, 2vh, 1.25rem);
+    border-bottom: 1px solid theme('colors.gris / 25%');
+    color: theme('colors.grafito');
+  }
+
+  .series-name {
+    font-size: clamp(2.75rem, 1.5rem + 6.5vw, 7.5rem);
+    font-weight: 650;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+  }
+
+  .series-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    color: theme('colors.gris');
+    font-size: clamp(0.9375rem, 0.9rem + 0.3vw, 1.125rem);
+  }
+
+  .series-link:hover .series-count,
+  .series-link:focus-visible .series-count {
+    color: theme('colors.grafito');
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+  .swatch-luz {
+    background: theme('colors.led');
+  }
+  .swatch-relieves {
+    background: theme('colors.relieve');
+  }
+  .swatch-laminas {
+    background: theme('colors.agua');
+    box-shadow: inset 0 0 0 1px theme('colors.gris / 35%');
+  }
+  .swatch-orfebreria {
+    background: theme('colors.grafito');
+  }
+</style>

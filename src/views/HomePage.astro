@@ -1,32 +1,24 @@
 ---
+// Portada v2: acercarse a la pieza (RL-26), índice de series y un capítulo por
+// serie (Relieves → Láminas → Orfebrería → Luz). Cierra en la sala oscura.
 import Layout from '../layouts/Layout.astro';
-import SlatName from '../components/SlatName.astro';
-import Gallery from '../components/Gallery.astro';
-import { Picture } from 'astro:assets';
-import retrato from '../assets/artista/ricardo-01.jpg';
+import HeroJourney from '../components/hero/HeroJourney.astro';
+import SeriesIndex from '../components/SeriesIndex.astro';
+import Chapter from '../components/Chapter.astro';
+import { capitulos } from '../data/capitulos';
 import { routePath, type Lang } from '../i18n/routes';
-import { useTranslations } from '../i18n/ui';
-import { getObras } from '../lib/obras';
 
 interface Props {
   lang: Lang;
 }
 
 const { lang } = Astro.props;
-const t = useTranslations(lang);
-const total = (await getObras()).length;
 
 const copy = {
   es: {
     title: 'Ricardo Laverde Laguna | Arte Contemporáneo',
     description:
       'Explora el universo artístico de Ricardo Laverde Laguna, artista contemporáneo especializado en arte cinético, obras lumínicas y esculturas en metacrilato. Jávea, España.',
-    aboutTitle: 'Sobre el artista',
-    aboutQuote: '«El movimiento está en los ojos de quien observa, no en la pieza.»',
-    aboutText:
-      'Ricardo Laverde Laguna es un artista contemporáneo cuyo trabajo explora la intersección entre la luz, el espacio y los materiales transparentes. Formado en orfebrería y arquitectura, su obra se inscribe en la tradición del arte cinético, creando piezas que desafían la percepción visual.',
-    aboutCta: 'Conocer más',
-    portraitAlt: 'Ricardo Laverde Laguna',
     ctaTitle: '¿Interesado en una obra?',
     ctaText: 'Para consultas sobre obras disponibles, encargos personalizados o colaboraciones artísticas.',
     ctaButton: 'Contactar',
@@ -35,12 +27,6 @@ const copy = {
     title: 'Ricardo Laverde Laguna | Contemporary Art',
     description:
       'Explore the artistic universe of Ricardo Laverde Laguna, contemporary sculptor specialized in kinetic art, light works and methacrylate sculptures. Jávea, Spain.',
-    aboutTitle: 'About the artist',
-    aboutQuote: '“Movement is in the eyes of the beholder, not in the piece.”',
-    aboutText:
-      'Ricardo Laverde Laguna is a contemporary sculptor whose work explores the intersection between light, space and transparent materials. Trained in goldsmithing and architecture, his work is inscribed in the tradition of kinetic art, creating pieces that challenge visual perception.',
-    aboutCta: 'Learn more',
-    portraitAlt: 'Ricardo Laverde Laguna',
     ctaTitle: 'Interested in a piece?',
     ctaText: 'For inquiries about available works, custom commissions or artistic collaborations.',
     ctaButton: 'Contact',
@@ -48,50 +34,44 @@ const copy = {
 }[lang];
 ---
 
-<Layout title={copy.title} description={copy.description} lang={lang} page="home">
-  <SlatName lang={lang} />
+<Layout title={copy.title} description={copy.description} lang={lang} page="home" tone="over">
+  <HeroJourney lang={lang} />
+  <SeriesIndex lang={lang} />
+  {capitulos.map((c) => <Chapter lang={lang} {...c} />)}
 
-  <section class="wrap py-20 md:py-28" aria-labelledby="obras-title">
-    <div class="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 md:mb-14">
-      <div>
-        <h2 id="obras-title">{t('works.title')}</h2>
-        <p class="lede mt-3">{t('works.subtitle')}</p>
-      </div>
-      <a href={routePath('obras', lang)} class="link font-display text-lg">
-        {t('works.viewAll')} ({total})
-      </a>
-    </div>
-    <Gallery lang={lang} limit={12} eager={0} />
-  </section>
-
-  <section class="wrap grid gap-10 py-20 md:grid-cols-12 md:gap-12 md:py-28" aria-labelledby="about-title">
-    <div class="md:col-span-5">
-      <Picture
-        src={retrato}
-        alt={copy.portraitAlt}
-        formats={['avif', 'webp']}
-        widths={[480, 960]}
-        sizes="(min-width: 768px) 38vw, 92vw"
-        class="aspect-[4/5] w-full object-cover"
-      />
-    </div>
-    <div class="space-y-6 md:col-span-6 md:col-start-7 md:self-center">
-      <h2 id="about-title">{copy.aboutTitle}</h2>
-      <blockquote class="text-2xl italic leading-snug text-grafito md:text-[1.75rem]">
-        <p>{copy.aboutQuote}</p>
-      </blockquote>
-      <p class="prose-body">{copy.aboutText}</p>
-      <p><a href={routePath('trayectoria', lang)} class="link font-display text-lg">{copy.aboutCta}</a></p>
-    </div>
-  </section>
-
-  <section class="wrap pb-24 pt-8 md:pb-32" aria-labelledby="cta-title">
-    <div class="border-t border-gris/25 pt-12 md:flex md:items-end md:justify-between md:gap-12">
+  <section class="home-cta" aria-labelledby="cta-title" data-header-tone="dark">
+    <div class="wrap md:flex md:items-end md:justify-between md:gap-12">
       <div class="max-w-2xl">
-        <h2 id="cta-title">{copy.ctaTitle}</h2>
-        <p class="lede mt-4">{copy.ctaText}</p>
+        <h2 id="cta-title" class="text-pared">{copy.ctaTitle}</h2>
+        <p class="mt-4 max-w-[38ch] text-pared/80">{copy.ctaText}</p>
       </div>
-      <a href={routePath('contacto', lang)} class="btn mt-8 shrink-0 md:mt-0">{copy.ctaButton}</a>
+      <a href={routePath('contacto', lang)} class="btn btn-pared mt-8 shrink-0 md:mt-0">{copy.ctaButton}</a>
     </div>
   </section>
 </Layout>
+
+<style>
+  .home-cta {
+    background: theme('colors.noche');
+    padding-block: clamp(4rem, 14vh, 8rem);
+    border-top: 1px solid rgb(232 233 229 / 0.12);
+  }
+
+  .home-cta :focus-visible {
+    outline-color: theme('colors.agua');
+  }
+
+  .btn-pared {
+    background: theme('colors.pared');
+    color: theme('colors.grafito');
+  }
+
+  .btn-pared:hover {
+    background: #fff;
+  }
+</style>
+
+<script>
+  import { initChapters } from '../scripts/chapters';
+  initChapters();
+</script>

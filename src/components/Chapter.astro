@@ -1,0 +1,382 @@
+---
+// Capítulo de una serie: la obra estrella a gran tamaño con la transición de su
+// serie (escena fija de 120 vh) y después 4 obras más en composición asimétrica.
+import ObraPicture from './ObraPicture.astro';
+import { contarPorSerie, getObra, obraAlt, series } from '../lib/obras';
+import type { Revelado } from '../data/capitulos';
+import type { Serie } from '../lib/obras';
+import { routePath, type Lang } from '../i18n/routes';
+
+interface Props {
+  lang: Lang;
+  serie: Serie;
+  estrella: string;
+  acompanantes: string[];
+  revelado: Revelado;
+  tono: 'light' | 'dark';
+}
+
+const { lang, serie, estrella, acompanantes, revelado, tono } = Astro.props;
+const star = await getObra(estrella);
+const more = await Promise.all(acompanantes.map(getObra));
+const total = (await contarPorSerie())[serie];
+const nombre = series[serie].nombre;
+const verTodas = lang === 'es' ? `Ver las ${total} obras de ${nombre}` : `See all ${total} ${nombre} works`;
+const conteo = lang === 'es' ? `${total} obras` : `${total} works`;
+const video = serie === 'luz';
+const videoLabel = lang === 'es' ? 'Ver encendida' : 'See it lit';
+const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, encendida.' : 'RL-26, Luz series. The opening piece, lit.';
+---
+
+<section
+  id={`serie-${serie}`}
+  class:list={['chapter', `chapter-${serie}`, tono === 'dark' && 'is-dark']}
+  aria-labelledby={`titulo-${serie}`}
+  data-header-tone={tono}
+  data-chapter={revelado}
+  tabindex="-1"
+>
+  <div class="chapter-pin">
+    <div class="chapter-stage wrap">
+      <header class="chapter-head">
+        <h2 id={`titulo-${serie}`} class="chapter-title">{nombre}</h2>
+        <p class="chapter-count">
+          <span class={`swatch swatch-${serie}`} aria-hidden="true"></span>
+          {conteo}
+        </p>
+      </header>
+      <figure class="chapter-star">
+        <div class="reveal" data-reveal="estrella">
+          <ObraPicture
+            src={star.data.imagenes[0]}
+            alt={obraAlt(star, lang)}
+            sizes="(min-width: 1024px) 66vw, 100vw"
+            class="star-img"
+          />
+          {revelado === 'bandas' && <span class="led-line" aria-hidden="true" />}
+        </div>
+        <figcaption class="chapter-caption" data-caption>{star.data.numero}</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="chapter-more wrap">
+    <ul class="more-grid" role="list">
+      {
+        more.map((obra, i) => (
+          <li class={`more-item more-${i}`}>
+            <figure>
+              <div class="reveal" data-reveal="acompanante">
+                <ObraPicture
+                  src={obra.data.imagenes[0]}
+                  alt={obraAlt(obra, lang)}
+                  sizes="(min-width: 1024px) 34vw, (min-width: 640px) 46vw, 92vw"
+                />
+                {revelado === 'bandas' && <span class="led-line" aria-hidden="true" />}
+              </div>
+              <figcaption class="more-caption">{obra.data.numero}</figcaption>
+            </figure>
+          </li>
+        ))
+      }
+    </ul>
+
+    {
+      video && (
+        <div class="encendida" data-encendida>
+          <button type="button" class="btn btn-led" data-play aria-controls="video-encendida">
+            {videoLabel}
+          </button>
+          <div class="encendida-frame" id="video-encendida" hidden>
+            <video
+              data-src="/video/rl-26-encendida.mp4"
+              playsinline
+              muted
+              controls
+              preload="none"
+              aria-label={videoCaption}
+            />
+          </div>
+          <p class="encendida-caption">{videoCaption}</p>
+        </div>
+      )
+    }
+
+    <p class="chapter-all">
+      <a href={routePath('obras', lang)} class="link font-display">
+        {verTodas}
+      </a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .chapter {
+    position: relative;
+    background: theme('colors.pared');
+    color: theme('colors.grafito');
+    outline: none;
+  }
+
+  .chapter.is-dark {
+    background: theme('colors.noche');
+    color: theme('colors.pared');
+  }
+
+  .chapter-stage {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: clamp(1rem, 2.5vh, 1.75rem);
+    padding-block: clamp(4.5rem, 10vh, 6rem) clamp(1.5rem, 4vh, 2.5rem);
+  }
+
+  /* Título y conteo en una línea, sobre la obra */
+  .chapter-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 2rem;
+  }
+
+  .chapter-title {
+    font-size: clamp(2.5rem, 1.5rem + 3.5vw, 5rem);
+    font-weight: 700;
+    font-stretch: 125%;
+    line-height: 0.95;
+    color: inherit;
+  }
+
+  .chapter-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0.85;
+  }
+
+  .chapter-star {
+    margin: 0;
+  }
+
+  .reveal {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .reveal :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .chapter-star {
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: end;
+  }
+
+  .chapter-star .reveal {
+    min-height: 0;
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 4 / 3;
+  }
+
+  .chapter-star .reveal :global(picture) {
+    display: block;
+    height: 100%;
+  }
+
+  .chapter-star :global(.star-img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: right bottom;
+  }
+
+  .chapter-caption,
+  .more-caption {
+    margin-top: 0.75rem;
+    font-family: theme('fontFamily.display');
+    font-weight: 600;
+    font-stretch: 110%;
+    font-size: 0.9375rem;
+  }
+
+  .chapter-more {
+    padding-block: clamp(1rem, 3vh, 2rem) clamp(2.5rem, 6vh, 4rem);
+  }
+
+  /* Composición asimétrica en una fila: anchos y alturas de arranque distintos */
+  .more-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 1rem;
+    align-items: start;
+  }
+
+  .more-1 {
+    margin-top: 3rem;
+  }
+  .more-3 {
+    margin-top: 2rem;
+  }
+
+  @media (min-width: 768px) {
+    .more-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: clamp(1rem, 2vw, 2rem);
+    }
+    .more-0 {
+      grid-column: 1 / span 4;
+    }
+    .more-1 {
+      grid-column: 5 / span 3;
+      margin-top: 10vh;
+    }
+    .more-2 {
+      grid-column: 8 / span 3;
+      margin-top: 3vh;
+    }
+    .more-3 {
+      grid-column: 11 / span 2;
+      margin-top: 14vh;
+    }
+  }
+
+  .chapter-all {
+    margin-top: clamp(1.5rem, 4vh, 2.5rem);
+    font-size: 1.125rem;
+  }
+
+  .is-dark .chapter-all :global(.link) {
+    color: theme('colors.pared');
+    text-decoration-color: rgb(232 233 229 / 0.45);
+  }
+
+  .is-dark :focus-visible {
+    outline-color: theme('colors.agua');
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+  .swatch-luz {
+    background: theme('colors.led');
+  }
+  .swatch-relieves {
+    background: theme('colors.relieve');
+  }
+  .swatch-laminas {
+    background: theme('colors.agua');
+    box-shadow: inset 0 0 0 1px theme('colors.gris / 35%');
+  }
+  .swatch-orfebreria {
+    background: theme('colors.grafito');
+  }
+  .is-dark .swatch-orfebreria {
+    background: theme('colors.pared');
+  }
+
+  /* Planos de Láminas (los crea el script) */
+  .reveal :global(.planes) {
+    position: absolute;
+    inset: 0;
+    perspective: 1200px;
+    pointer-events: none;
+  }
+
+  .reveal :global(.plane) {
+    position: absolute;
+    inset: 0;
+  }
+
+  .reveal :global(.plane img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: left bottom;
+  }
+
+  .more-item .reveal :global(.plane img) {
+    object-fit: cover;
+    object-position: center;
+  }
+
+  /* Línea de LED de la serie Luz */
+  .led-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 2px;
+    background: theme('colors.led');
+    box-shadow: 0 0 18px 4px rgb(43 71 232 / 0.7);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Vídeo «Ver encendida» */
+  .encendida {
+    margin-top: clamp(3rem, 8vh, 5rem);
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+  }
+
+  .btn-led {
+    background: theme('colors.led');
+    color: #fff;
+  }
+
+  .btn-led:hover {
+    background: #2238c4;
+  }
+
+  .encendida-frame {
+    width: 100%;
+    max-width: 72rem;
+    aspect-ratio: 16 / 9;
+    background: #000;
+  }
+
+  .encendida-frame video {
+    width: 100%;
+    height: 100%;
+  }
+
+  .encendida-caption {
+    opacity: 0.85;
+  }
+
+  /* ——— Con movimiento: la estrella se revela mientras el capítulo entra y en
+     una escena fija corta (125 vh de alto → 25 vh fijos) ——— */
+  :global(html.motion) .chapter-pin {
+    height: 115vh;
+    height: 115lvh;
+  }
+
+  :global(html.motion) .chapter-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100lvh;
+    align-content: end;
+  }
+
+  @media (max-width: 767px) {
+    :global(html.motion) .chapter-pin {
+      height: 120svh;
+    }
+    :global(html.motion) .chapter-stage {
+      height: 100svh;
+    }
+  }
+
+  :global(html.motion) .chapter-caption {
+    opacity: 0;
+  }
+</style>

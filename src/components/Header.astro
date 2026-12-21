@@ -5,18 +5,19 @@ import { useTranslations } from '../i18n/ui';
 interface Props {
   lang: Lang;
   page?: RouteKey;
+  tone?: 'light' | 'dark' | 'over';
 }
 
-const { lang, page } = Astro.props;
+const { lang, page, tone = 'light' } = Astro.props;
 const t = useTranslations(lang);
 const other: Lang = lang === 'es' ? 'en' : 'es';
 const switchPath = routePath(page ?? 'home', other);
 const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t(`nav.${key}`) }));
 ---
 
-<header id="site-header" class="site-header fixed inset-x-0 top-0 z-header">
+<header id="site-header" class="site-header fixed inset-x-0 top-0 z-header" data-tone={tone}>
   <div class="wrap flex h-16 items-center justify-between gap-6 md:h-20">
-    <a href={routePath('home', lang)} class="brand font-display text-grafito" aria-current={page === 'home' ? 'page' : undefined}>
+    <a href={routePath('home', lang)} class="brand font-display" aria-current={page === 'home' ? 'page' : undefined}>
       Ricardo Laverde Laguna
     </a>
 
@@ -65,16 +66,37 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
 </div>
 
 <style>
+  /* Tono: tinta Grafito sobre Pared o Pared sobre Noche (lo decide la sección de debajo) */
   .site-header {
+    --ink: theme('colors.grafito');
+    --ink-soft: theme('colors.gris');
     transition: background-color 200ms ease;
   }
 
-  .site-header[data-scrolled] {
+  /* 'over': tinta clara sin fondo, sobre la obra del hero */
+  .site-header[data-tone='dark'],
+  .site-header[data-tone='over'] {
+    --ink: theme('colors.pared');
+    --ink-soft: rgb(232 233 229 / 0.78);
+  }
+
+  .site-header[data-tone='dark'] :focus-visible,
+  .site-header[data-tone='over'] :focus-visible {
+    outline-color: theme('colors.agua');
+  }
+
+  .site-header[data-tone='dark'][data-scrolled] {
+    background-color: theme('colors.noche');
+  }
+
+  .site-header[data-tone='light'][data-scrolled] {
     background-color: theme('colors.pared');
     box-shadow: inset 0 -1px 0 theme('colors.gris / 15%');
   }
 
   .brand {
+    color: var(--ink);
+    transition: color 200ms ease;
     font-weight: 650;
     font-stretch: 118%;
     font-size: 1.0625rem;
@@ -89,7 +111,7 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
     font-weight: 500;
     font-stretch: 108%;
     font-size: 1rem;
-    color: theme('colors.gris');
+    color: var(--ink-soft);
     padding-block: 0.5rem;
     transition: color 200ms ease;
   }
@@ -109,7 +131,7 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
 
   .nav-link:hover,
   .nav-link[aria-current='page'] {
-    color: theme('colors.grafito');
+    color: var(--ink);
   }
 
   .nav-link[aria-current='page']::after {
@@ -145,7 +167,7 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
     display: block;
     width: 1.5rem;
     height: 2px;
-    background: theme('colors.grafito');
+    background: var(--ink);
     transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
@@ -155,6 +177,11 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
 
   .menu-toggle[aria-expanded='true'] .menu-line-b {
     transform: translateY(-4.5px) rotate(-45deg);
+  }
+
+  :global(body:has(.mobile-menu[data-open])) .site-header {
+    --ink: theme('colors.grafito');
+    --ink-soft: theme('colors.gris');
   }
 
   .mobile-menu {
@@ -222,6 +249,29 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
     }
   });
   window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => e.matches && setMenu(false));
+
+  // Tono de la cabecera: el de la sección que tiene justo debajo
+  // (las secciones lo declaran con data-header-tone; el hero lo cambia al encender la sala)
+  let toneRaf = 0;
+  function updateTone() {
+    toneRaf = 0;
+    if (!header) return;
+    const y = header.offsetHeight + 1;
+    const under = document
+      .elementsFromPoint(window.innerWidth / 2, y)
+      .find((el) => !header.contains(el))
+      ?.closest<HTMLElement>('[data-header-tone]');
+    header.dataset.tone = under?.dataset.headerTone ?? 'light';
+  }
+  const queueTone = () => {
+    if (!toneRaf) toneRaf = requestAnimationFrame(updateTone);
+  };
+  window.addEventListener('scroll', queueTone, { passive: true });
+  window.addEventListener('resize', queueTone, { passive: true });
+  // El hero cambia su tono sin que haya scroll nativo (Lenis): observar el atributo
+  const hero = document.querySelector('[data-hero]');
+  if (hero) new MutationObserver(queueTone).observe(hero, { attributes: true, attributeFilter: ['data-header-tone'] });
+  queueTone();
 
   // Fondo sólido al despegarse del borde superior
   const sentinel = document.createElement('div');
