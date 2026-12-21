@@ -19,6 +19,10 @@ const obras = defineCollection({
       imagenes: z.array(image()).min(1),
       video: z.string().optional(),
       destacada: z.boolean().default(false),
+      // 'otro' = imagen que no es una obra (p. ej. un banner): fuera de índices y conteos
+      tipo: z.enum(['obra', 'otro']).default('obra'),
+      // Otra vista de la misma pieza: id de la ficha principal (cuenta como una sola obra)
+      vista_de: z.string().optional(),
     }),
 });
 
