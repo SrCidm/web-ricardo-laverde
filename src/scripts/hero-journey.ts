@@ -83,6 +83,9 @@ export function initHeroJourney(): void {
   const pitchSrc = toSet(geometry.lastFrame.pitch, 0)[0] - toSet(0, 0)[0];
   const jointsSrc = geometry.lastFrame.joints.map((j) => toSet(j, 0)[0]);
   const lastBox = boxOf(set.count - 1);
+  const b0 = geometry.boxes[0];
+  // Origen del escalado del póster en escritorio (= --fx/--fy, fracción del contenedor)
+  const focus0 = { x: (b0[0] + b0[2]) / 2, y: (b0[1] + b0[3]) / 2 };
   // Punto al que mira la cámara al final: centro de la onda de luz
   const focusEnd = { x: lastBox.cx, y: lastBox.y0 + lastBox.h * 0.62 };
 
@@ -172,9 +175,12 @@ export function initHeroJourney(): void {
   }
 
   // ——— Tamaño del canvas ———
+  const desiredZoom = mobile ? 2.0 : 2.4;
   let w = 0;
   let h = 0;
   let dpr = 1;
+  let sStart = 1;
+  let sEnd = 1;
   let maxZoom = 1;
   const blurA = document.createElement('canvas');
   const blurB = document.createElement('canvas');
@@ -182,7 +188,7 @@ export function initHeroJourney(): void {
   const actxB = blurB.getContext('2d')!;
 
   function baseScale() {
-    // CSS px por px de origen al inicio: el mismo encuadre que el póster
+    // CSS px por px de origen del encuadre del póster (cover en escritorio, contain en móvil)
     return mobile ? (0.94 * w) / set.width : Math.max(w / set.width, h / set.height);
   }
 
@@ -199,28 +205,37 @@ export function initHeroJourney(): void {
     blurB.height = Math.max(1, Math.round(canvas.height / 32));
     // El límite se calcula con el DPR real del dispositivo, no con el recortado
     const realDpr = window.devicePixelRatio || 1;
-    maxZoom = Math.max(1, MAX_DEVICE_PER_SOURCE / (baseScale() * realDpr));
+    // Escala final: la deseada, recortada al límite de calidad. La inicial se aleja lo
+    // necesario para que haya acercamiento aunque el encuadre ya esté en el límite
+    // (mismo cálculo que el script inline del póster, que fija --hero-r).
+    const sF = baseScale();
+    const sLimit = MAX_DEVICE_PER_SOURCE / realDpr;
+    sEnd = Math.min(sF * desiredZoom, sLimit);
+    sStart = Math.min(sF, sEnd / 1.5);
+    maxZoom = sEnd / sStart;
     layoutName();
     markDirty();
   }
 
   // ——— Cámara ———
-  const desiredZoom = mobile ? 2.0 : 2.4;
   let frameIndex = 0;
 
   function camera(p: number) {
-    const s0 = baseScale();
+    const sF = baseScale();
     const travel = easeInOut(span(p, 0.12, 0.55));
-    const zoom = 1 + (Math.min(desiredZoom, maxZoom) - 1) * travel;
-    const scale = s0 * zoom;
+    const scale = sStart + (sEnd - sStart) * travel;
     const box = boxOf(frameIndex);
     // Encuadre de partida: el del póster (object-position en el centro de la pieza
-    // en escritorio; imagen centrada en móvil). Después, el foco va al centro.
-    const startX = mobile ? (w - set.width * s0) / 2 : (w - set.width * s0) * (box.cx / set.width);
-    const startY = mobile ? (h - set.height * s0) / 2 : (h - set.height * s0) * (box.cy / set.height);
+    // en escritorio; imagen centrada en móvil), reducido por r = sStart/sF alrededor
+    // del mismo origen que usa el póster. Después, el foco va al centro.
+    const startX = mobile ? (w - set.width * sF) / 2 : (w - set.width * sF) * (box.cx / set.width);
+    const startY = mobile ? (h - set.height * sF) / 2 : (h - set.height * sF) * (box.cy / set.height);
     const fx = box.cx + (focusEnd.x - box.cx) * travel;
     const fy = box.cy + (focusEnd.y - box.cy) * travel;
-    const screenStart = { x: startX + fx * s0, y: startY + fy * s0 };
+    const r = sStart / sF;
+    const origin = mobile ? { x: w / 2, y: h / 2 } : { x: focus0.x * w, y: focus0.y * h };
+    const framed = { x: startX + fx * sF, y: startY + fy * sF };
+    const screenStart = { x: origin.x + (framed.x - origin.x) * r, y: origin.y + (framed.y - origin.y) * r };
     const sx = screenStart.x + (w / 2 - screenStart.x) * travel;
     const sy = screenStart.y + (h / 2 - screenStart.y) * travel;
     return { scale, ox: sx - fx * scale, oy: sy - fy * scale, travel };
@@ -280,7 +295,11 @@ export function initHeroJourney(): void {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (bmp) {
-      poster.style.visibility = 'hidden';
+      // Primer fotograma disponible: el canvas sustituye al póster
+      if (canvas.style.visibility !== 'visible') {
+        canvas.style.visibility = 'visible';
+        poster.style.visibility = 'hidden';
+      }
       ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * cam.ox, dpr * cam.oy);
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bmp, 0, 0, set.width, set.height);
@@ -365,7 +384,17 @@ export function initHeroJourney(): void {
 
   // ——— Arranque ———
   resize();
-  loadAll();
+  // Los fotogramas esperan a que la página termine de cargar (el póster es el LCP),
+  // salvo que el usuario empiece a hacer scroll antes.
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    loadAll();
+  };
+  if (document.readyState === 'complete') setTimeout(start, 200);
+  else window.addEventListener('load', () => setTimeout(start, 200), { once: true });
+  window.addEventListener('scroll', start, { once: true, passive: true });
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);

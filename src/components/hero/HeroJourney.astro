@@ -54,6 +54,18 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
 <section id="inicio" class="hero" aria-labelledby="hero-title" data-header-tone="over" data-hero>
   <h1 id="hero-title" class="sr-only">Ricardo Laverde Laguna</h1>
 
+  <!-- Antes de pintar el póster: la escala de partida de la cámara (mismo cálculo que
+       hero-journey.ts) para que el póster y el canvas coincidan sin salto -->
+  <script is:inline>
+    (function () {
+      var w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
+      var mobile = w <= 767;
+      var sF = mobile ? (0.94 * w) / 960 : Math.max(w / 1920, h / 1080);
+      var sEnd = Math.min(sF * (mobile ? 2 : 2.4), 1 / 0.6 / dpr);
+      var r = Math.min(sF, sEnd / 1.5) / sF;
+      document.documentElement.style.setProperty('--hero-r', r.toFixed(4));
+    })();
+  </script>
   <div class="hero-stage" style={`--fx:${focusX};--fy:${focusY}`}>
     <!-- Póster del primer fotograma: LCP; el canvas lo sustituye al cargar -->
     <picture class="poster poster-inicio">
@@ -95,7 +107,7 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
   /* ——— Estado base: sin movimiento (reduced-motion o sin JS) ——— */
   .hero {
     position: relative;
-    background: #000;
+    background: theme('colors.pared');
   }
 
   .hero-stage {
@@ -104,6 +116,7 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
 
   .poster {
     display: block;
+    background: #000;
   }
 
   .poster img {
@@ -180,7 +193,6 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
   }
 
   .hero-quote {
-    font-style: italic;
     font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem);
     line-height: 1.5;
     max-width: 34ch;
@@ -221,6 +233,8 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
   :global(html.motion) .poster-inicio img {
     height: 100%;
     filter: brightness(0.3) saturate(0.15);
+    transform: scale(var(--hero-r, 1));
+    transform-origin: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
   }
 
   @media (max-width: 767px) {
@@ -229,11 +243,13 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
       object-position: 50% 50%;
       width: 94%;
       margin-inline: auto;
+      transform-origin: 50% 50%;
     }
   }
 
   :global(html.motion) .hero-canvas {
     display: block;
+    visibility: hidden; /* hasta que llega el primer fotograma */
     position: absolute;
     inset: 0;
     width: 100%;
