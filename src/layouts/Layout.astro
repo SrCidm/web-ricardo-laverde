@@ -20,9 +20,11 @@ interface Props {
   /** Página en la tabla de rutas; sin ella no hay alternativas de idioma (404). */
   page?: RouteKey;
   image?: string;
+  /** Tono inicial de la cabecera: 'dark' si la página empieza sobre Noche. */
+  tone?: 'light' | 'dark' | 'over';
 }
 
-const { title, lang, page, image = '/og-image.jpg' } = Astro.props;
+const { title, lang, page, image = '/og-image.jpg', tone = 'light' } = Astro.props;
 const t = useTranslations(lang);
 const description = Astro.props.description ?? t('site.description');
 const site = Astro.site!;
@@ -35,6 +37,10 @@ const alternates = page ? langs.map((l) => ({ lang: l, href: new URL(routes[page
 <html lang={lang}>
   <head>
     <meta charset="UTF-8" />
+    <!-- Movimiento solo con JS y sin prefers-reduced-motion: si no, todo queda visible y estático -->
+    <script is:inline>
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -74,7 +80,7 @@ const alternates = page ? langs.map((l) => ({ lang: l, href: new URL(routes[page
     >
       {t('skip')}
     </a>
-    <Header lang={lang} page={page} />
+    <Header lang={lang} page={page} tone={tone} />
     <main id="contenido" tabindex="-1" class="flex-1 outline-none">
       <slot />
     </main>
