@@ -1,0 +1,18 @@
+{
+ "desktop": {
+  "count": 120,
+  "width": 1920,
+  "height": 1080
+ },
+ "mobile": {
+  "count": 60,
+  "width": 960,
+  "height": 960,
+  "crop": {
+   "left": 413,
+   "top": 0,
+   "width": 1080,
+   "height": 1080
+  }
+ }
+}
