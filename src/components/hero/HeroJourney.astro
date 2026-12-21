@@ -1,0 +1,318 @@
+---
+// Portada «Acercarse a la pieza» (RL-26, serie Luz).
+// Con movimiento: escena fija (sticky) de 290 vh de recorrido en escritorio y
+// 220 vh en móvil. Un <canvas> pinta los fotogramas del vídeo real con una
+// cámara, la pieza se enciende, la cámara entra hasta su límite de calidad y el
+// resplandor completa la entrada; el nombre aparece dentro y al final se
+// «encienden las luces de sala» (Noche → Pared).
+// Sin movimiento (reduced-motion o sin JS): póster de la pieza encendida y el
+// nombre debajo, sin pin.
+import { getImage } from 'astro:assets';
+import SlatName from '../SlatName.astro';
+import inicio1920 from '../../assets/hero/inicio-1920.jpg';
+import inicio960 from '../../assets/hero/inicio-960.jpg';
+import encendida1920 from '../../assets/hero/encendida-1920.jpg';
+import encendida960 from '../../assets/hero/encendida-960.jpg';
+import geometry from '../../data/hero-geometry.json';
+import type { Lang } from '../../i18n/routes';
+import { useTranslations } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const alt = lang === 'es' ? 'RL-26, serie Luz' : 'RL-26, Luz series';
+
+async function sources(desktop: ImageMetadata, mobile: ImageMetadata) {
+  const [dAvif1920, dAvif1280, dWebp1920, mAvif, mWebp] = await Promise.all([
+    getImage({ src: desktop, width: 1920, format: 'avif', quality: 60 }),
+    getImage({ src: desktop, width: 1280, format: 'avif', quality: 60 }),
+    getImage({ src: desktop, width: 1920, format: 'webp', quality: 70 }),
+    getImage({ src: mobile, width: 960, format: 'avif', quality: 60 }),
+    getImage({ src: mobile, width: 960, format: 'webp', quality: 70 }),
+  ]);
+  return {
+    mobileAvif: mAvif.src,
+    mobileWebp: mWebp.src,
+    desktopAvif: `${dAvif1280.src} 1280w, ${dAvif1920.src} 1920w`,
+    desktopWebp: dWebp1920.src,
+  };
+}
+
+const inicio = await sources(inicio1920, inicio960);
+const encendida = await sources(encendida1920, encendida960);
+
+// Datos para el script: centro de la pieza en el primer fotograma (encuadre del póster)
+const b0 = geometry.boxes[0];
+const focusX = ((b0[0] + b0[2]) / 2).toFixed(4);
+const focusY = ((b0[1] + b0[3]) / 2).toFixed(4);
+const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}”`;
+---
+
+<section id="inicio" class="hero" aria-labelledby="hero-title" data-header-tone="over" data-hero>
+  <h1 id="hero-title" class="sr-only">Ricardo Laverde Laguna</h1>
+
+  <div class="hero-stage" style={`--fx:${focusX};--fy:${focusY}`}>
+    <!-- Póster del primer fotograma: LCP; el canvas lo sustituye al cargar -->
+    <picture class="poster poster-inicio">
+      <source media="(max-width: 767px)" srcset={inicio.mobileAvif} type="image/avif" />
+      <source media="(max-width: 767px)" srcset={inicio.mobileWebp} type="image/webp" />
+      <source srcset={inicio.desktopAvif} sizes="100vw" type="image/avif" />
+      <img src={inicio.desktopWebp} alt={alt} width="1920" height="1080" fetchpriority="high" decoding="async" />
+    </picture>
+    <!-- Pieza encendida: estado fijo sin movimiento -->
+    <picture class="poster poster-encendida">
+      <source media="(max-width: 767px)" srcset={encendida.mobileAvif} type="image/avif" />
+      <source media="(max-width: 767px)" srcset={encendida.mobileWebp} type="image/webp" />
+      <source srcset={encendida.desktopAvif} sizes="100vw" type="image/avif" />
+      <img src={encendida.desktopWebp} alt={alt} width="1920" height="1080" loading="lazy" decoding="async" />
+    </picture>
+
+    <canvas class="hero-canvas" aria-hidden="true"></canvas>
+    <div class="hero-sala" aria-hidden="true"></div>
+
+    <div class="hero-name" data-hero-name>
+      <p class="name-first font-display" aria-hidden="true">Ricardo</p>
+      <span class="name-word">
+        <SlatName word="Laverde" slats={6} class="name-layer name-light" />
+        <SlatName word="Laverde" slats={6} class="name-layer name-dark" />
+      </span>
+      <p class="name-last font-display" aria-hidden="true">Laguna</p>
+    </div>
+
+    <div class="hero-copy" data-hero-copy>
+      <p class="hero-tagline">{t('hero.tagline')}</p>
+      <blockquote class="hero-quote"><p>{quote}</p></blockquote>
+    </div>
+
+    <p class="hero-hint font-display" aria-hidden="true" data-hero-hint>{lang === 'es' ? 'Desliza' : 'Scroll'}</p>
+  </div>
+</section>
+
+<style>
+  /* ——— Estado base: sin movimiento (reduced-motion o sin JS) ——— */
+  .hero {
+    position: relative;
+    background: #000;
+  }
+
+  .hero-stage {
+    position: relative;
+  }
+
+  .poster {
+    display: block;
+  }
+
+  .poster img {
+    display: block;
+    width: 100%;
+    height: 100svh;
+    object-fit: cover;
+    object-position: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
+  }
+
+  .poster-inicio,
+  .hero-canvas,
+  .hero-sala,
+  .hero-hint {
+    display: none;
+  }
+
+  .hero-name {
+    background: theme('colors.pared');
+    color: theme('colors.grafito');
+    padding: clamp(3rem, 8vh, 5rem) clamp(1rem, 4vw, 2.75rem) 1.5rem;
+    font-size: clamp(3.25rem, 15vw, 10rem);
+  }
+
+  /* Las dos capas del apellido (clara y oscura) comparten celda */
+  .name-word {
+    display: inline-grid;
+  }
+
+  .name-word > :global(*) {
+    grid-area: 1 / 1;
+  }
+
+  .hero-name :global(.name-dark) {
+    display: none;
+  }
+
+  .name-first,
+  .name-last {
+    font-size: max(1.125rem, 0.26em);
+    font-weight: 500;
+    font-stretch: 128%;
+    line-height: 1;
+  }
+
+  .name-first {
+    margin-bottom: 0.08em;
+  }
+
+  .name-last {
+    margin-top: 0.08em;
+  }
+
+  .hero-copy {
+    display: grid;
+    gap: 1.25rem;
+    background: theme('colors.pared');
+    color: theme('colors.grafito');
+    padding: 0 clamp(1rem, 4vw, 2.75rem) clamp(3rem, 8vh, 5rem);
+    max-width: 62rem;
+  }
+
+  @media (min-width: 1024px) {
+    .hero-copy {
+      grid-template-columns: 1fr 1fr;
+      gap: 3rem;
+    }
+  }
+
+  .hero-tagline {
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    line-height: 1.5;
+    max-width: 34ch;
+  }
+
+  .hero-quote {
+    font-style: italic;
+    font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem);
+    line-height: 1.5;
+    max-width: 34ch;
+  }
+
+  /* ——— Con movimiento ——— */
+  :global(html.motion) .hero {
+    height: 390vh;
+    height: 390lvh;
+  }
+
+  @media (max-width: 767px) {
+    :global(html.motion) .hero {
+      height: 320svh;
+    }
+  }
+
+  :global(html.motion) .hero-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100lvh;
+    overflow: hidden;
+    background: #000;
+  }
+
+  :global(html.motion) .poster-encendida {
+    display: none;
+  }
+
+  :global(html.motion) .poster-inicio {
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Mismo encuadre de partida que la cámara del canvas, y la misma penumbra */
+  :global(html.motion) .poster-inicio img {
+    height: 100%;
+    filter: brightness(0.3) saturate(0.15);
+  }
+
+  @media (max-width: 767px) {
+    :global(html.motion) .poster-inicio img {
+      object-fit: contain;
+      object-position: 50% 50%;
+      width: 94%;
+      margin-inline: auto;
+    }
+  }
+
+  :global(html.motion) .hero-canvas {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 50%;
+  }
+
+  :global(html.motion) .hero-sala {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: theme('colors.pared');
+    opacity: 0;
+  }
+
+  :global(html.motion) .hero-name {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 0;
+    background: none;
+    font-size: 64px; /* lo fija el script según el paso de las placas */
+    visibility: hidden;
+  }
+
+  :global(html.motion) .hero-name[data-ready] {
+    visibility: visible;
+  }
+
+  :global(html.motion) .hero-name :global(.name-light) {
+    color: theme('colors.pared');
+  }
+
+  :global(html.motion) .hero-name :global(.name-dark) {
+    display: inline-block;
+    color: theme('colors.grafito');
+    opacity: 0;
+  }
+
+  :global(html.motion) .name-first,
+  :global(html.motion) .name-last {
+    position: relative;
+    color: theme('colors.pared');
+    opacity: 0;
+  }
+
+  :global(html.motion) .name-last {
+    text-align: right;
+  }
+
+  :global(html.motion) .hero-copy {
+    position: absolute;
+    left: clamp(1rem, 4vw, 2.75rem);
+    right: clamp(1rem, 4vw, 2.75rem);
+    bottom: clamp(1.5rem, 6vh, 3.5rem);
+    padding: 0;
+    background: none;
+    color: theme('colors.pared');
+    opacity: 0;
+  }
+
+  :global(html.motion) .hero-hint {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: 1.75rem;
+    transform: translateX(-50%);
+    color: rgb(232 233 229 / 0.75);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-stretch: 112%;
+  }
+
+  :global(html.motion) .hero-name :global(.slat-text) {
+    will-change: transform;
+  }
+</style>
+
+<script>
+  import { initHeroJourney } from '../../scripts/hero-journey';
+  initHeroJourney();
+</script>
