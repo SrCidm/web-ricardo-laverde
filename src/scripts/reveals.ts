@@ -76,7 +76,9 @@ const DEPTHS = [-520, 380, -260, 560, -140, 300];
 function ensurePlanes(el: HTMLElement, n: number): HTMLElement[] {
   let wrap = el.querySelector<HTMLElement>(':scope > .planes');
   const img = el.querySelector<HTMLImageElement>('img');
-  if (!img) return [];
+  // Solo con la imagen ya elegida y cargada (currentSrc): así los planos reutilizan
+  // el mismo archivo AVIF/WebP y no piden el JPG de reserva.
+  if (!img || !img.complete || !img.currentSrc) return [];
   if (!wrap) {
     wrap = document.createElement('div');
     wrap.className = 'planes';
@@ -93,7 +95,7 @@ function ensurePlanes(el: HTMLElement, n: number): HTMLElement[] {
     }
     el.appendChild(wrap);
   }
-  const src = img.currentSrc || img.src;
+  const src = img.currentSrc;
   wrap.querySelectorAll('img').forEach((c) => {
     if (src && c.src !== src) c.src = src;
   });
@@ -101,9 +103,15 @@ function ensurePlanes(el: HTMLElement, n: number): HTMLElement[] {
 }
 
 export const revealPlanos = (n = 6): Reveal => (el, t) => {
-  const planes = ensurePlanes(el, n);
   const img = el.querySelector<HTMLElement>('picture, img');
-  if (!planes.length || !img) return;
+  if (!img) return;
+  // Antes de empezar, la imagen queda oculta sin crear todavía los planos
+  if (t <= 0 && !el.querySelector(':scope > .planes')) {
+    img.style.opacity = '0';
+    return;
+  }
+  const planes = ensurePlanes(el, n);
+  if (!planes.length) return;
   const finished = t >= 0.999;
   img.style.opacity = finished ? '' : '0';
   (planes[0].parentElement as HTMLElement).style.visibility = finished ? 'hidden' : '';
