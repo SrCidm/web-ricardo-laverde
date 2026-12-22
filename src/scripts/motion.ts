@@ -5,10 +5,11 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { motionEnabled } from './motion-flag';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export const motionEnabled = (): boolean => document.documentElement.classList.contains('motion');
+export { motionEnabled };
 
 let lenis: Lenis | null = null;
 
@@ -24,6 +25,8 @@ export function initMotion(): Lenis | null {
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((time) => lenis?.raf(time * 1000));
   gsap.ticker.lagSmoothing(0);
+  // Al llegar las fuentes cambian algunas alturas: recalcular los tramos
+  document.fonts?.ready.then(() => ScrollTrigger.refresh());
   // Depuración y grabación de vídeos de scroll: ?debug-hero expone Lenis
   if (new URLSearchParams(location.search).has('debug-hero')) (window as any).__lenis = lenis;
   // Los enlaces a anclas internas pasan por Lenis para que el scroll sea coherente

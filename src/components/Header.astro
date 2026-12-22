@@ -6,12 +6,15 @@ interface Props {
   lang: Lang;
   page?: RouteKey;
   tone?: 'light' | 'dark' | 'over';
+  /** Rutas propias de la página (fichas): la sección `page` es entonces su padre. */
+  paths?: Record<Lang, string>;
 }
 
-const { lang, page, tone = 'light' } = Astro.props;
+const { lang, page, tone = 'light', paths } = Astro.props;
 const t = useTranslations(lang);
 const other: Lang = lang === 'es' ? 'en' : 'es';
-const switchPath = routePath(page ?? 'home', other);
+const switchPath = paths?.[other] ?? routePath(page ?? 'home', other);
+const current = paths ? ('true' as const) : ('page' as const);
 const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t(`nav.${key}`) }));
 ---
 
@@ -24,12 +27,12 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
     <nav aria-label={t('nav.main')} class="hidden items-center gap-8 md:flex">
       {
         items.map((item) => (
-          <a href={item.href} class="nav-link" aria-current={page === item.key ? 'page' : undefined}>
+          <a href={item.href} class="nav-link" aria-current={page === item.key ? current : undefined}>
             {item.label}
           </a>
         ))
       }
-      <a href={switchPath} class="nav-link nav-lang" hreflang={other} lang={other}>
+      <a href={switchPath} class="nav-link nav-lang" data-lang-switch hreflang={other} lang={other}>
         {t('lang.switch.short')}<span class="sr-only"> ({t('lang.switch')})</span>
       </a>
     </nav>
@@ -54,12 +57,12 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
   <nav aria-label={t('nav.main')} class="wrap flex h-full flex-col justify-center gap-2 pb-16 pt-24">
     {
       items.map((item) => (
-        <a href={item.href} class="mobile-link font-display" aria-current={page === item.key ? 'page' : undefined}>
+        <a href={item.href} class="mobile-link font-display" aria-current={page === item.key ? current : undefined}>
           {item.label}
         </a>
       ))
     }
-    <a href={switchPath} class="link mt-10 self-start text-lg" hreflang={other} lang={other}>
+    <a href={switchPath} class="link mt-10 self-start text-lg" data-lang-switch hreflang={other} lang={other}>
       {t('lang.switch')}
     </a>
   </nav>
@@ -78,6 +81,16 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
   .site-header[data-tone='over'] {
     --ink: theme('colors.pared');
     --ink-soft: rgb(232 233 229 / 0.78);
+  }
+
+  /* Sobre el azul del hero la tinta suave no llega a 4,5:1 */
+  .site-header[data-tone='over'] {
+    --ink-soft: theme('colors.pared');
+  }
+
+  /* 'sala': la luz del hero acaba de encenderse y el fondo aún es medio */
+  .site-header[data-tone='sala'] {
+    --ink-soft: theme('colors.grafito');
   }
 
   .site-header[data-tone='dark'] :focus-visible,
@@ -130,11 +143,11 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
   }
 
   .nav-link:hover,
-  .nav-link[aria-current='page'] {
+  .nav-link[aria-current] {
     color: var(--ink);
   }
 
-  .nav-link[aria-current='page']::after {
+  .nav-link[aria-current]::after {
     transform: scaleX(1);
   }
 
@@ -205,7 +218,7 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
     padding-block: 0.25rem;
   }
 
-  .mobile-link[aria-current='page'] {
+  .mobile-link[aria-current] {
     color: theme('colors.led');
   }
 
