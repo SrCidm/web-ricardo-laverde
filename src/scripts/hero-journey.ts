@@ -1,21 +1,29 @@
 // Viaje del hero: fotogramas reales de RL-26 pintados en un canvas con cámara.
 //
-// Tramos sobre el progreso p (0–1) del recorrido fijo (290 vh en escritorio):
-//   0.00–0.10  Penumbra: pieza casi apagada, fotogramas 0→20 %
-//   0.10–0.35  Encendido de abajo arriba (brillo y saturación), la cámara arranca
-//   0.35–0.55  Entrar: fotogramas hasta el final, cámara hasta su límite de calidad
-//   0.55–0.68  El nombre sube a su sitio, lámina a lámina, sobre las placas
-//   0.60–0.80  Resplandor: desenfoque progresivo + bloom azul hasta que todo es luz
-//   0.66–0.74  Aparece el texto
-//   0.86–1.00  Luces de sala: Noche → Pared
+// Tramos sobre el progreso p (0–1) del recorrido fijo (180 vh en escritorio, 145 en
+// móvil). Se solapan: siempre hay algo moviéndose (ver SCENES).
+//   encendido   de abajo arriba, desde el primer vh
+//   cámara      avanza a la vez, hasta su límite de calidad
+//   nombre      sube a su sitio, lámina a lámina, sobre las placas; luego el texto
+//   resplandor  desenfoque progresivo + bloom azul hasta que todo es luz
+//   sala        Noche → Pared
 //
 // Límite de calidad: la cámara nunca pinta con menos de 0,6 px de origen por px
 // de dispositivo (DPR real). Lo que falta para «entrar» lo pone el resplandor.
 import geometry from '../data/hero-geometry.json';
-import { easeInOut, easeOut, initMotion, motionEnabled, piecewise, ScrollTrigger, span } from './motion';
+import { easeInOut, easeOut, initMotion, motionEnabled, ScrollTrigger, span } from './motion';
 
 const MIN_SOURCE_PER_DEVICE_PX = 0.6;
 const MAX_DEVICE_PER_SOURCE = 1 / MIN_SOURCE_PER_DEVICE_PX;
+const SCENES = {
+  encendido: [0, 0.27],
+  camara: [0, 0.54],
+  nombre: [0.44, 0.6],
+  lados: [0.54, 0.62],
+  texto: [0.54, 0.66],
+  resplandor: [0.54, 0.79],
+  sala: [0.77, 0.985],
+} as const satisfies Record<string, readonly [number, number]>;
 const NAME_PLATES = 6;
 const PARED: [number, number, number] = [232, 233, 229];
 const GRAFITO: [number, number, number] = [27, 28, 32];
@@ -33,6 +41,9 @@ type FrameSet = {
 const SRC_W = geometry.source.width;
 const SRC_H = geometry.source.height;
 const SRC_FRAMES = geometry.source.frames;
+// Recorte cuadrado de los fotogramas de móvil: la misma cuenta que scripts/frames.mjs
+const endBox = geometry.boxes[SRC_FRAMES - 1];
+const CROP_LEFT = Math.round(((endBox[0] + endBox[2]) / 2) * SRC_W - SRC_H / 2);
 
 const mix = (a: number[], b: number[], t: number) =>
   `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
@@ -62,7 +73,7 @@ export function initHeroJourney(): void {
   // ——— Conjunto de fotogramas según el viewport ———
   const mobile = window.matchMedia('(max-width: 767px)').matches;
   const set: FrameSet = mobile
-    ? { count: 60, width: 960, height: 960, dir: '/frames/hero/960/', crop: { left: 413, top: 0, width: 1080, height: 1080 } }
+    ? { count: 60, width: 960, height: 960, dir: '/frames/hero/960/', crop: { left: CROP_LEFT, top: 0, width: SRC_H, height: SRC_H } }
     : { count: 120, width: SRC_W, height: SRC_H, dir: '/frames/hero/1920/' };
   const url = (k: number) => `${set.dir}${String(k).padStart(3, '0')}.webp`;
 
@@ -94,10 +105,18 @@ export function initHeroJourney(): void {
   const bitmaps = new Map<number, ImageBitmap>();
   const decoding = new Set<number>();
   const LRU = mobile ? 12 : 12;
-  const order: number[] = [];
-  for (let k = 0; k < set.count; k += 8) order.push(k);
-  if (!order.includes(set.count - 1)) order.push(set.count - 1);
-  for (let k = 0; k < set.count; k++) if (!order.includes(k)) order.push(k);
+  // Orden de descarga por pasadas, para que siempre haya un vecino cercano: 1 de cada
+  // 8 y 1 de cada 4 en todo el viaje, las primeras escenas completas y luego el resto.
+  const order = [
+    ...new Set([
+      ...Array.from({ length: Math.ceil(set.count / 8) }, (_, i) => i * 8),
+      set.count - 1,
+      ...Array.from({ length: Math.ceil(set.count / 4) }, (_, i) => i * 4),
+      ...Array.from({ length: Math.ceil(set.count / 2) }, (_, i) => i),
+      ...Array.from({ length: Math.ceil(set.count / 2) }, (_, i) => i * 2),
+      ...Array.from({ length: set.count }, (_, i) => i),
+    ]),
+  ];
 
   let dirty = true;
   const markDirty = () => {
@@ -128,49 +147,49 @@ export function initHeroJourney(): void {
         bitmaps.get(far)?.close();
         bitmaps.delete(far);
       }
-      if (Math.abs(k - frameIndex) <= 1) markDirty();
+      // Repintar si este fotograma está más cerca del pedido que el que hay en pantalla
+      if (Math.abs(k - frameIndex) < Math.abs(drawnIndex - frameIndex)) markDirty();
     } finally {
       decoding.delete(k);
     }
   }
 
+  /** Descarga todos los fotogramas con un grupo fijo de peticiones, sin pausas. */
   async function loadAll() {
-    // Primera pasada (1 de cada 8) en paralelo limitado; el resto, en ratos libres
-    const first = order.slice(0, Math.ceil(set.count / 8) + 1);
-    await Promise.all(first.map((k) => fetchFrame(k).then(() => k === 0 && decode(0))));
-    markDirty();
-    const rest = order.slice(first.length);
-    const idle = (cb: () => void) =>
-      'requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 400 }) : setTimeout(cb, 60);
-    let i = 0;
-    const next = () => {
-      const batch = rest.slice(i, i + 6);
-      i += 6;
-      if (!batch.length) return;
-      Promise.all(batch.map(fetchFrame)).then(() => idle(next));
+    const queue = [...order];
+    const worker = async () => {
+      for (let k = queue.shift(); k !== undefined; k = queue.shift()) {
+        try {
+          await fetchFrame(k);
+        } catch {
+          continue; // sin este fotograma se pinta un vecino
+        }
+        if (drawnIndex < 0 || Math.abs(k - frameIndex) < Math.abs(drawnIndex - frameIndex)) decode(k);
+      }
     };
-    idle(next);
+    await Promise.all(Array.from({ length: 8 }, worker));
   }
 
-  /** Fotograma disponible más cercano (decodificado) y pide los vecinos. */
-  function frameFor(k: number): ImageBitmap | undefined {
-    for (const n of [k, k + 1, k - 1, k + 2]) if (n >= 0 && n < set.count) decode(n);
-    if (bitmaps.has(k)) return bitmaps.get(k);
-    let best: ImageBitmap | undefined;
-    let bestD = Infinity;
-    for (const [key, bmp] of bitmaps) {
-      const d = Math.abs(key - k);
-      if (d < bestD) [best, bestD] = [bmp, d];
+  /**
+   * Índice del fotograma decodificado más cercano a k (-1 si no hay). De paso pide
+   * decodificar k y los siguientes según la dirección y la velocidad del scroll.
+   */
+  let lastWanted = 0;
+  function frameFor(k: number): number {
+    const step = k - lastWanted || 1;
+    lastWanted = k;
+    for (const n of [k, k + step, k + 2 * step, k + Math.sign(step), k + 3 * step]) {
+      if (n < 0 || n >= set.count) continue;
+      if (blobs[n]) decode(n);
+      else {
+        // Aún no ha llegado: preparar el descargado más cercano
+        let near = -1;
+        for (let d = 1; d < 9 && near < 0; d++) near = blobs[n - d] ? n - d : blobs[n + d] ? n + d : -1;
+        if (near >= 0) decode(near);
+      }
     }
-    // Si no hay nada decodificado cerca, decodificar el blob cargado más cercano
-    if (bestD > 2) {
-      let nearest = -1;
-      let nd = Infinity;
-      blobs.forEach((b, key) => {
-        if (b && Math.abs(key - k) < nd) [nearest, nd] = [key, Math.abs(key - k)];
-      });
-      if (nearest >= 0) decode(nearest);
-    }
+    let best = -1;
+    for (const key of bitmaps.keys()) if (best < 0 || Math.abs(key - k) < Math.abs(best - k)) best = key;
     return best;
   }
 
@@ -218,11 +237,12 @@ export function initHeroJourney(): void {
   }
 
   // ——— Cámara ———
-  let frameIndex = 0;
+  let frameIndex = 0; // fotograma que corresponde al scroll
+  let drawnIndex = -1; // fotograma que hay pintado (el más cercano disponible)
 
   function camera(p: number) {
     const sF = baseScale();
-    const travel = easeInOut(span(p, 0.12, 0.55));
+    const travel = easeInOut(span(p, ...SCENES.camara));
     const scale = sStart + (sEnd - sStart) * travel;
     const box = boxOf(frameIndex);
     // Encuadre de partida: el del póster (object-position en el centro de la pieza
@@ -238,7 +258,7 @@ export function initHeroJourney(): void {
     const screenStart = { x: origin.x + (framed.x - origin.x) * r, y: origin.y + (framed.y - origin.y) * r };
     const sx = screenStart.x + (w / 2 - screenStart.x) * travel;
     const sy = screenStart.y + (h / 2 - screenStart.y) * travel;
-    return { scale, ox: sx - fx * scale, oy: sy - fy * scale, travel };
+    return { scale, ox: sx - fx * scale, oy: sy - fy * scale, travel, box };
   }
 
   // Cámara final, para colocar el nombre sobre las placas
@@ -272,10 +292,99 @@ export function initHeroJourney(): void {
   // ——— Pintado ———
   let progress = 0;
   let raf = 0;
+  let lastDensity = Infinity;
   let minDensity = Infinity;
 
   function requestRender() {
     if (!raf) raf = requestAnimationFrame(render);
+  }
+
+  /**
+   * Pinta la escena del progreso p y devuelve la densidad: px de origen por px de
+   * dispositivo.
+   */
+  function paint(
+    c: CanvasRenderingContext2D,
+    p: number,
+    cam: ReturnType<typeof camera>,
+    bmp: ImageBitmap | undefined,
+    drawn: number,
+  ): number {
+    const cw = c.canvas.width;
+    const ch = c.canvas.height;
+    const d = dpr;
+    let density = Infinity;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, cw, ch);
+    if (bmp) {
+      // Si se pinta un vecino, se encuadra para que la pieza quede donde y del tamaño
+      // que le toca (el vídeo es un zoom continuo): la carga no produce saltos.
+      const from = boxOf(drawn);
+      const scale = Math.min((cam.scale * cam.box.w) / from.w, sEnd);
+      const ox = cam.ox + cam.box.cx * cam.scale - from.cx * scale;
+      const oy = cam.oy + cam.box.cy * cam.scale - from.cy * scale;
+      density = 1 / (scale * (window.devicePixelRatio || 1));
+      c.setTransform(d * scale, 0, 0, d * scale, d * ox, d * oy);
+      // Filtro normal, no 'high': la ampliación máxima es 1,67× y 'high' cuesta un tirón
+      // de ~100 ms al pasar de reducir a ampliar
+      c.drawImage(bmp, 0, 0, set.width, set.height);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    // Encendido de abajo arriba: frente de luz que sube; por encima, penumbra
+    // (el frente recorre la pieza, no la pantalla: empieza a verse con el primer vh)
+    const on = span(p, ...SCENES.encendido);
+    const pieceTop = d * (cam.oy + cam.box.y0 * cam.scale);
+    const pieceH = d * cam.box.h * cam.scale;
+    const band = pieceH * 0.6;
+    const front = pieceTop + pieceH + band - on * (pieceH + 2 * band);
+    const g = c.createLinearGradient(0, front - band, 0, front);
+    g.addColorStop(0, 'rgba(0,0,0,0.72)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    if (on < 1) {
+      c.globalCompositeOperation = 'saturation';
+      const gs = c.createLinearGradient(0, front - band, 0, front);
+      gs.addColorStop(0, 'rgba(128,128,128,0.88)');
+      gs.addColorStop(1, 'rgba(128,128,128,0)');
+      c.fillStyle = gs;
+      c.fillRect(0, 0, cw, ch);
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = g;
+      c.fillRect(0, 0, cw, ch);
+    }
+
+    // Resplandor: desenfoque (cadena 1/8 → 1/32) + bloom aditivo + campo azul
+    const glow = easeInOut(span(p, ...SCENES.resplandor));
+    if (glow > 0) {
+      actxA.globalCompositeOperation = 'copy';
+      actxA.drawImage(c.canvas, 0, 0, blurA.width, blurA.height);
+      actxB.globalCompositeOperation = 'copy';
+      actxB.drawImage(blurA, 0, 0, blurB.width, blurB.height);
+      c.imageSmoothingEnabled = true;
+      c.globalAlpha = Math.min(1, glow * 1.4);
+      c.drawImage(blurA, 0, 0, cw, ch);
+      c.globalAlpha = glow;
+      c.drawImage(blurB, 0, 0, cw, ch);
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = glow * 0.55;
+      c.drawImage(blurB, 0, 0, cw, ch);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = glow ** 1.6 * 0.82;
+      c.fillStyle = LED;
+      c.fillRect(0, 0, cw, ch);
+      c.globalAlpha = 1;
+    }
+    return density;
+  }
+
+  /** Pinta ya, en el mismo fotograma en el que cambia el scroll. */
+  function renderNow() {
+    if (raf) cancelAnimationFrame(raf);
+    dirty = true;
+    render();
   }
 
   function render() {
@@ -284,99 +393,55 @@ export function initHeroJourney(): void {
     dirty = false;
     const p = progress;
 
-    // Fotograma: 0→20 % en la penumbra, →50 % al encender, →final al entrar
-    frameIndex = Math.round(piecewise([[0, 0], [0.1, 0.17], [0.35, 0.42], [0.55, 1]], p) * (set.count - 1));
-    const bmp = frameFor(frameIndex);
+    frameIndex = Math.round(span(p, ...SCENES.camara) * (set.count - 1));
+    const drawn = frameFor(frameIndex);
+    const bmp = bitmaps.get(drawn);
     const cam = camera(p);
 
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (bmp) {
       // Primer fotograma disponible: el canvas sustituye al póster
       if (canvas.style.visibility !== 'visible') {
         canvas.style.visibility = 'visible';
         poster.style.visibility = 'hidden';
       }
-      ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * cam.ox, dpr * cam.oy);
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(bmp, 0, 0, set.width, set.height);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      drawnIndex = drawn;
     }
-
-    // Encendido de abajo arriba: frente de luz que sube; por encima, penumbra
-    const on = easeInOut(span(p, 0.1, 0.35));
-    const band = canvas.height * 0.3;
-    const front = canvas.height + band - on * (canvas.height + 2 * band);
-    const g = ctx.createLinearGradient(0, front - band, 0, front);
-    g.addColorStop(0, 'rgba(0,0,0,0.72)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    if (on < 1) {
-      ctx.globalCompositeOperation = 'saturation';
-      const gs = ctx.createLinearGradient(0, front - band, 0, front);
-      gs.addColorStop(0, 'rgba(128,128,128,0.88)');
-      gs.addColorStop(1, 'rgba(128,128,128,0)');
-      ctx.fillStyle = gs;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-
-    // Resplandor: desenfoque (cadena 1/8 → 1/32) + bloom aditivo + campo azul
-    const glow = easeInOut(span(p, 0.6, 0.8));
-    if (glow > 0) {
-      actxA.globalCompositeOperation = 'copy';
-      actxA.drawImage(canvas, 0, 0, blurA.width, blurA.height);
-      actxB.globalCompositeOperation = 'copy';
-      actxB.drawImage(blurA, 0, 0, blurB.width, blurB.height);
-      ctx.imageSmoothingEnabled = true;
-      ctx.globalAlpha = Math.min(1, glow * 1.4);
-      ctx.drawImage(blurA, 0, 0, canvas.width, canvas.height);
-      ctx.globalAlpha = glow;
-      ctx.drawImage(blurB, 0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = glow * 0.55;
-      ctx.drawImage(blurB, 0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = glow ** 1.6 * 0.82;
-      ctx.fillStyle = LED;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalAlpha = 1;
-    }
+    lastDensity = paint(ctx, p, cam, bmp, drawn);
 
     // Ligera perspectiva al entrar (transform del elemento: solo compositor)
     const tilt = 4 * (1 - cam.travel);
     canvas.style.transform = `perspective(1400px) rotateY(${tilt.toFixed(2)}deg) scale(${(1 + tilt * 0.012).toFixed(4)})`;
 
     // Nombre: cada lámina sube a su sitio con un pequeño escalonado
-    const nameP = span(p, 0.55, 0.68);
+    const nameP = span(p, ...SCENES.nombre);
     lightSlats.forEach((el, i) => {
       const local = easeOut(span(nameP, i * 0.08, i * 0.08 + 0.6));
-      const y = `translate3d(0, ${((1 - local) * 105).toFixed(2)}%, 0)`;
+      const y = `translate3d(0, ${((1 - local) * 135).toFixed(2)}%, 0)`;
       el.style.transform = y;
       darkSlats[i].style.transform = y;
     });
-    const side = easeOut(span(p, 0.63, 0.7));
+    const side = easeOut(span(p, ...SCENES.lados));
     nameFirst.style.opacity = nameLast.style.opacity = String(side);
 
     // Texto y pista
-    copy.style.opacity = String(easeOut(span(p, 0.66, 0.74)));
+    copy.style.opacity = String(easeOut(span(p, ...SCENES.texto)));
     hint.style.opacity = String(1 - span(p, 0, 0.04));
 
     // Luces de sala
-    const lights = easeInOut(span(p, 0.86, 1));
+    const lights = easeInOut(span(p, ...SCENES.sala));
     sala.style.opacity = String(lights);
-    nameDark.style.opacity = String(lights);
-    nameLight.style.opacity = String(1 - lights);
-    const ink = mix(PARED, GRAFITO, lights);
+    // La tinta cambia cuando el fondo cruza el punto medio de contraste, no a la vez que
+    // él: así el nombre y el texto se leen durante toda la transición
+    const inked = span(lights, 0.24, 0.4);
+    nameDark.style.opacity = String(inked);
+    nameLight.style.opacity = String(1 - inked);
+    const ink = mix(PARED, GRAFITO, inked);
     nameFirst.style.color = nameLast.style.color = copy.style.color = ink;
-    hero.dataset.headerTone = lights > 0.5 ? 'light' : 'over';
+    // 'sala': tinta oscura todavía sin fondo, mientras la sala termina de encenderse
+    hero.dataset.headerTone = lights > 0.95 ? 'light' : lights > 0.32 ? 'sala' : 'over';
 
     if (debug) {
-      const density = 1 / (cam.scale * (window.devicePixelRatio || 1));
+      const density = lastDensity;
       minDensity = Math.min(minDensity, density);
       (window as any).__heroDebug = { p, frameIndex, density, minDensity, maxZoom, scale: cam.scale };
     }
@@ -384,16 +449,16 @@ export function initHeroJourney(): void {
 
   // ——— Arranque ———
   resize();
-  // Los fotogramas esperan a que la página termine de cargar (el póster es el LCP),
-  // salvo que el usuario empiece a hacer scroll antes.
+  // Los fotogramas se piden en cuanto el póster (el LCP) está pintado, sin esperar al
+  // resto de la página, o antes si el usuario ya hace scroll.
   let started = false;
   const start = () => {
     if (started) return;
     started = true;
     loadAll();
   };
-  if (document.readyState === 'complete') setTimeout(start, 200);
-  else window.addEventListener('load', () => setTimeout(start, 200), { once: true });
+  const posterImg = poster.querySelector('img')!;
+  posterImg.decode().catch(() => {}).then(() => requestAnimationFrame(() => setTimeout(start, 0)));
   window.addEventListener('scroll', start, { once: true, passive: true });
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
@@ -408,7 +473,7 @@ export function initHeroJourney(): void {
     end: 'bottom bottom',
     onUpdate: (self) => {
       progress = self.progress;
-      markDirty();
+      renderNow();
     },
     onRefresh: (self) => {
       progress = self.progress;

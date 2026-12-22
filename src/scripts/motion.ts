@@ -17,8 +17,10 @@ export function initMotion(): Lenis | null {
   // La barra del navegador móvil cambia el alto del viewport al hacer scroll: no
   // recalcular por eso (evita saltos).
   ScrollTrigger.config({ ignoreMobileResize: true });
-  // Lenis suaviza la rueda; el táctil y el teclado siguen siendo nativos.
-  lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1, syncTouch: false });
+  // Lenis solo quita el escalón de la rueda; el táctil y el teclado siguen siendo
+  // nativos. Con lerp 0,3 el 90 % de un golpe de rueda llega en ~130 ms: con valores
+  // bajos (0,12) la página parece ir a remolque del scroll.
+  lenis = new Lenis({ lerp: 0.3, wheelMultiplier: 1, syncTouch: false });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((time) => lenis?.raf(time * 1000));
   gsap.ticker.lagSmoothing(0);
@@ -31,7 +33,7 @@ export function initMotion(): Lenis | null {
     const target = document.querySelector(a.getAttribute('href')!);
     if (!target) return;
     e.preventDefault();
-    lenis.scrollTo(target as HTMLElement, { offset: 0 });
+    lenis.scrollTo(target as HTMLElement, { offset: 0, duration: 0.9 });
     history.replaceState(null, '', a.getAttribute('href'));
     (target as HTMLElement).focus({ preventScroll: true });
   });
@@ -40,19 +42,11 @@ export function initMotion(): Lenis | null {
 
 export { gsap, ScrollTrigger };
 
-/** Interpolación por tramos: puntos [x, y] ordenados por x. */
-export function piecewise(points: [number, number][], x: number): number {
-  if (x <= points[0][0]) return points[0][1];
-  for (let i = 1; i < points.length; i++) {
-    const [x1, y1] = points[i];
-    const [x0, y0] = points[i - 1];
-    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
-  }
-  return points[points.length - 1][1];
-}
-
 /** Progreso local de un tramo [a, b] dentro de un progreso global, recortado a 0–1. */
 export const span = (p: number, a: number, b: number): number => Math.min(Math.max((p - a) / (b - a), 0), 1);
 
-export const easeInOut = (t: number): number => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2);
-export const easeOut = (t: number): number => 1 - (1 - t) ** 4;
+// Curvas para animación ligada al scroll: el dedo o la rueda ya ponen la aceleración.
+// Son suaves a propósito; con curvas fuertes (cuárticas) cada escena casi no se mueve
+// en sus extremos y el scroll parece no hacer nada.
+export const easeInOut = (t: number): number => (t + t * t * (3 - 2 * t)) / 2;
+export const easeOut = (t: number): number => 1 - (1 - t) ** 2;

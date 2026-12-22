@@ -1,7 +1,7 @@
 ---
 // Portada «Acercarse a la pieza» (RL-26, serie Luz).
-// Con movimiento: escena fija (sticky) de 290 vh de recorrido en escritorio y
-// 220 vh en móvil. Un <canvas> pinta los fotogramas del vídeo real con una
+// Con movimiento: escena fija (sticky) de 180 vh de recorrido en escritorio y
+// 145 vh en móvil. Un <canvas> pinta los fotogramas del vídeo real con una
 // cámara, la pieza se enciende, la cámara entra hasta su límite de calidad y el
 // resplandor completa la entrada; el nombre aparece dentro y al final se
 // «encienden las luces de sala» (Noche → Pared).
@@ -200,13 +200,13 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
 
   /* ——— Con movimiento ——— */
   :global(html.motion) .hero {
-    height: 390vh;
-    height: 390lvh;
+    height: 280vh;
+    height: 280lvh;
   }
 
   @media (max-width: 767px) {
     :global(html.motion) .hero {
-      height: 320svh;
+      height: 245svh;
     }
   }
 
