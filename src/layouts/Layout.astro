@@ -10,7 +10,9 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import SlatTransition from '../components/SlatTransition.astro';
-import type { Perfil } from '../data/capitulos';
+import Fondo from '../components/Fondo.astro';
+import type { Grupos } from '../data/fondos';
+import { velo } from '../lib/color';
 import { langs, routes, type Lang, type RouteKey } from '../i18n/routes';
 import { useTranslations } from '../i18n/ui';
 
@@ -23,15 +25,16 @@ interface Props {
   image?: string;
   /** Tono inicial de la cabecera: 'dark' si la página empieza sobre Noche. */
   tone?: 'light' | 'dark' | 'over';
-  /** Silueta del fondo de líneas. */
-  perfil?: Perfil;
+  /** Obras del fondo, por capítulo, filtro o página. Sin ellas, fondo liso. */
+  fondos?: Grupos;
   /** Rutas de la página en cada idioma si no está en la tabla (fichas de obra). */
   paths?: Record<Lang, string>;
 }
 
-const { title, lang, page, image = '/og-image.jpg', tone = 'light', perfil = 'huso', paths } = Astro.props;
+const { title, lang, page, image = '/og-image.jpg', tone = 'light', fondos, paths } = Astro.props;
 const t = useTranslations(lang);
 const description = Astro.props.description ?? t('site.description');
+const velos = `:root{--velo-pared:${await velo([232, 233, 229], 0.8)};--velo-noche:${await velo([5, 7, 15], 0.72)};--velo:var(--velo-pared)}`;
 const site = Astro.site!;
 const canonicalURL = new URL(Astro.url.pathname, site);
 const ogImage = new URL(image, site);
@@ -85,11 +88,12 @@ const alternates = localized ? langs.map((l) => ({ lang: l, href: new URL(locali
     {/* En la portada el texto de lectura queda por debajo de la película: que no compita con el póster (LCP) */}
     {tone !== 'over' && <link rel="preload" href={literataLatin} as="font" type="font/woff2" crossorigin />}
 
+    <style is:inline set:html={velos}></style>
     <SlatTransition />
   </head>
 
-  <body class="flex min-h-screen flex-col" data-perfil={perfil}>
-    <canvas class="lineas" data-lineas="pared" aria-hidden="true"></canvas>
+  <body class="flex min-h-screen flex-col">
+    {fondos && <Fondo tono="pared" grupos={fondos} />}
     <a
       href="#contenido"
       class="sr-only z-dialog bg-grafito px-4 py-3 text-pared focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -97,14 +101,14 @@ const alternates = localized ? langs.map((l) => ({ lang: l, href: new URL(locali
       {t('skip')}
     </a>
     <Header lang={lang} page={page} tone={tone} paths={paths} />
-    <main id="contenido" tabindex="-1" class="flex-1 outline-none">
+    <main id="contenido" tabindex="-1" class="flex-1 overflow-x-clip outline-none">
       <slot />
     </main>
     <Footer lang={lang} />
     <script>
       import { afterPaint } from '../scripts/after-paint';
       afterPaint(() => document.documentElement.classList.remove('sin-lectura'));
-      afterPaint(() => import('../scripts/lineas').then((m) => m.initLineas()));
+      afterPaint(() => import('../scripts/fondo').then((m) => m.initFondo()));
     </script>
   </body>
 </html>

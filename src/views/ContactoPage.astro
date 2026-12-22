@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { fondoContacto } from '../data/fondos';
 import type { Lang } from '../i18n/routes';
 import { useTranslations } from '../i18n/ui';
 
@@ -63,9 +64,9 @@ const copy = {
 }[lang];
 ---
 
-<Layout title={copy.title} description={copy.description} lang={lang} page="contacto" perfil="ola">
+<Layout title={copy.title} description={copy.description} lang={lang} page="contacto" fondos={fondoContacto}>
   <section class="wrap grid gap-14 pb-24 pt-28 md:grid-cols-12 md:pb-32 md:pt-40" aria-labelledby="page-title">
-    <div class="md:col-span-5">
+    <div class="velo self-start md:col-span-5">
       <h1 id="page-title" class="page-title">{copy.heading}</h1>
       <p class="lede mt-6">{copy.lede}</p>
       <p class="prose-body mt-8">
@@ -77,7 +78,7 @@ const copy = {
 
     <form
       id="contact-form"
-      class="space-y-6 md:col-span-6 md:col-start-7"
+      class="velo space-y-6 md:col-span-6 md:col-start-7"
       data-sending={copy.sending}
       data-ok={copy.ok}
       data-error={copy.error}

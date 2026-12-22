@@ -7,7 +7,6 @@ import ObraPicture from '../components/ObraPicture.astro';
 import ClipObra from '../components/ClipObra.astro';
 import { getObras, medidasLabel, obraAlt, series, tituloReal, type Obra } from '../lib/obras';
 import { haloDe } from '../lib/color';
-import { perfilDe } from '../data/capitulos';
 import { obraPath, routePath, seriePath, type Lang } from '../i18n/routes';
 import { useTranslations } from '../i18n/ui';
 
@@ -28,8 +27,9 @@ const previa = deSerie[i - 1];
 const siguiente = deSerie[i + 1];
 const halo = await haloDe(obra);
 const alt = obraAlt(obra, lang);
-const description = lang === 'es' ? `${alt}. Escultura de Ricardo Laverde Laguna.` : `${alt}. Sculpture by Ricardo Laverde Laguna.`;
 const Sala = oscura ? SalaOscura : 'div';
+const sala = oscura ? { obra: obra.id } : {};
+const description = lang === 'es' ? `${alt}. Escultura de Ricardo Laverde Laguna.` : `${alt}. Sculpture by Ricardo Laverde Laguna.`;
 ---
 
 <Layout
@@ -39,16 +39,16 @@ const Sala = oscura ? SalaOscura : 'div';
   page="obras"
   paths={{ es: obraPath(obra.id, 'es'), en: obraPath(obra.id, 'en') }}
   tone={oscura ? 'dark' : 'light'}
-  perfil={perfilDe[serie]}
+  fondos={oscura ? undefined : { pagina: [obra.id] }}
 >
-  <Sala>
+  <Sala {...sala}>
     <article class:list={['ficha wrap', oscura && 'is-dark']} aria-labelledby="page-title">
       <div class="ficha-foto" style={`--halo:${halo};--ratio:${imagenes[0].width / imagenes[0].height}`}>
         <span class="halo" aria-hidden="true"></span>
         <ObraPicture src={imagenes[0]} alt={alt} sizes="(min-width: 1024px) 66vw, 100vw" loading="eager" fetchpriority="high" />
       </div>
 
-      <div class="ficha-datos">
+      <div class="ficha-datos velo">
         <h1 id="page-title" class="ficha-titulo">{titulo || numero}</h1>
         <ul role="list">
           {titulo && <li>{numero}</li>}
@@ -104,8 +104,6 @@ const Sala = oscura ? SalaOscura : 'div';
   }
 
   .ficha-datos {
-    position: relative;
-    z-index: 1;
     display: grid;
     align-content: start;
     justify-items: start;

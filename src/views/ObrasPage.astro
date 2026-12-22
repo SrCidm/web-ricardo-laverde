@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import ObraGrid from '../components/ObraGrid.astro';
-import { perfilObras } from '../data/capitulos';
+import { fondosObras } from '../data/fondos';
 import type { Lang } from '../i18n/routes';
 import { useTranslations } from '../i18n/ui';
 
@@ -26,9 +26,9 @@ const copy = {
 }[lang];
 ---
 
-<Layout title={copy.title} description={copy.description} lang={lang} page="obras" perfil={perfilObras}>
+<Layout title={copy.title} description={copy.description} lang={lang} page="obras" fondos={fondosObras}>
   <section class="wrap pb-24 pt-28 md:pb-32 md:pt-40" aria-labelledby="page-title">
-    <header class="mb-8 md:mb-10">
+    <header class="velo mb-8 md:mb-10">
       <h1 id="page-title" class="page-title">{t('works.title')}</h1>
       <p class="lede mt-4">{t('works.subtitle')}</p>
     </header>

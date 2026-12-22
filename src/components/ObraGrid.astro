@@ -4,7 +4,6 @@
 // RL-26, así que se muestra con su nota pero no suma.
 import ObraPicture from './ObraPicture.astro';
 import { contarPorSerie, getObras, obraAlt, ordenSeries, series } from '../lib/obras';
-import { perfilDe, perfilObras } from '../data/capitulos';
 import { obraPath, type Lang } from '../i18n/routes';
 import { useTranslations } from '../i18n/ui';
 
@@ -20,15 +19,15 @@ const obras = await getObras();
 const cuenta = await contarPorSerie();
 const total = Object.values(cuenta).reduce((a, b) => a + b, 0);
 const filtros = [
-  { id: 'todas', nombre: t('works.filter.all'), n: total, perfil: perfilObras },
-  ...ordenSeries.map((id) => ({ id, nombre: series[id].nombre, n: cuenta[id], perfil: perfilDe[id] })),
+  { id: 'todas', nombre: t('works.filter.all'), n: total },
+  ...ordenSeries.map((id) => ({ id, nombre: series[id].nombre, n: cuenta[id] })),
 ];
 ---
 
-<div class="filtro" role="group" aria-label={t('works.filter')} data-filtro hidden>
+<div class="filtro velo" role="group" aria-label={t('works.filter')} data-filtro hidden>
   {
     filtros.map((f) => (
-      <button type="button" class="filtro-btn font-display" data-serie={f.id} data-perfil-serie={f.perfil} data-n={f.n} aria-pressed={f.id === 'todas' ? 'true' : 'false'}>
+      <button type="button" class="filtro-btn font-display" data-serie={f.id} data-n={f.n} aria-pressed={f.id === 'todas' ? 'true' : 'false'}>
         {f.nombre}
       </button>
     ))
@@ -90,7 +89,7 @@ const filtros = [
         }
         for (const li of grid.children) li.hidden = serie !== 'todas' && li.dataset.serie !== serie;
         cuenta.textContent = `${boton.dataset.n} ${cuenta.dataset.unidad}`;
-        document.body.dataset.perfil = boton.dataset.perfilSerie;
+        document.body.dataset.fondoClave = serie;
         // El cambio de idioma conserva el filtro
         for (const a of document.querySelectorAll('[data-lang-switch]')) a.search = serie === 'todas' ? '' : `?serie=${serie}`;
       },
@@ -230,7 +229,7 @@ const filtros = [
 </style>
 
 <script>
-  import { setPerfil, type Perfil } from '../scripts/lineas';
+  import { setFondo } from '../scripts/fondo';
 
   const filtro = (window as any).__filtro as { leer(): string; aplicar(serie: string): void };
   const grupo = document.querySelector<HTMLElement>('[data-filtro]')!;
@@ -243,7 +242,7 @@ const filtros = [
     await grid.animate({ opacity: 0 }, { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
     if (mio !== turno) return; // otro clic ha llegado antes
     filtro.aplicar(serie);
-    setPerfil(document.body.dataset.perfil as Perfil);
+    setFondo(serie);
     grid.getAnimations().forEach((a) => a.cancel());
     grid.animate({ opacity: [0, 1] }, { duration: 180, easing: 'ease-out' });
   }

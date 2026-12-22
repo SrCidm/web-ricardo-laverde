@@ -1,14 +1,18 @@
 ---
-// Sala oscura: tramo de página sobre Noche con sus propias líneas de lámina en Azul LED.
-// El recorte (clip-path) limita el lienzo fijo a esta sala, sin que dependa del scroll.
+// Sala oscura: tramo de página sobre Noche con su propia obra de fondo tras las láminas.
+// El recorte (clip-path) limita el fondo fijo a esta sala, sin que dependa del scroll.
+import Fondo from './Fondo.astro';
+
 interface Props {
   class?: string;
+  /** Obra del fondo. */
+  obra: string;
 }
-const { class: className } = Astro.props;
+const { class: className, obra } = Astro.props;
 ---
 
 <div class:list={['sala-oscura', className]} data-sala data-header-tone="dark">
-  <canvas class="lineas" data-lineas="noche" aria-hidden="true"></canvas>
+  <Fondo tono="noche" grupos={{ sala: [obra] }} />
   <div class="sala-contenido">
     <slot />
   </div>
@@ -20,6 +24,7 @@ const { class: className } = Astro.props;
     clip-path: inset(0);
     background: theme('colors.noche');
     color: theme('colors.pared');
+    --velo: var(--velo-noche);
   }
 
   .sala-contenido {

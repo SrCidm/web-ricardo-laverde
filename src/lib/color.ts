@@ -1,8 +1,8 @@
 // Color dominante de cada foto, calculado en build para el halo de «luz que se derrama».
 // Reparte los píxeles por tono y pesa cada uno por su croma, de modo que los fondos
 // negros, blancos y grises no cuentan frente al color de la pieza.
-import path from 'node:path';
 import sharp from 'sharp';
+import { archivoDe } from './fondo';
 import type { Obra } from './obras';
 
 const BINS = 24;
@@ -39,7 +39,7 @@ async function dominante(file: string): Promise<string> {
 
 /** Color dominante de la primera foto de la obra, como «r g b». */
 function colorDe(obra: Obra): Promise<string> {
-  const file = path.resolve('src/assets/obras', `obra-${obra.data.numero.slice(3)}.jpeg`);
+  const file = archivoDe(obra);
   if (!cache.has(file)) cache.set(file, dominante(file));
   return cache.get(file)!;
 }
@@ -61,6 +61,22 @@ export async function haloDe(obra: Obra): Promise<string> {
       px.set([r, g, b, Math.round(255 * 0.15 * t * t * (3 - 2 * t))], (y * LADO + x) * 4);
     }
   }
+  const webp = await sharp(px, { raw: { width: LADO, height: LADO, channels: 4 } }).webp({ quality: 90, alphaQuality: 100 }).toBuffer();
+  return `url(data:image/webp;base64,${webp.toString('base64')})`;
+}
+
+/**
+ * Velo: rectángulo del color del fondo con los bordes disueltos, en imagen por el mismo
+ * motivo que el halo. Va detrás de párrafos y formularios, sobre la obra desenfocada.
+ */
+export async function velo(rgb: [number, number, number], opacidad: number): Promise<string> {
+  const px = Buffer.alloc(LADO * LADO * 4);
+  const borde = (i: number) => {
+    const t = Math.min(1, Math.min(i + 0.5, LADO - i - 0.5) / (LADO * 0.3));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < LADO; y++)
+    for (let x = 0; x < LADO; x++) px.set([...rgb, Math.round(255 * opacidad * borde(x) * borde(y))], (y * LADO + x) * 4);
   const webp = await sharp(px, { raw: { width: LADO, height: LADO, channels: 4 } }).webp({ quality: 90, alphaQuality: 100 }).toBuffer();
   return `url(data:image/webp;base64,${webp.toString('base64')})`;
 }

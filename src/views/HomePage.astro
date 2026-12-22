@@ -16,8 +16,8 @@ interface Props {
 }
 
 const { lang } = Astro.props;
-const claros = capitulos.filter((c) => c.tono === 'light');
-const oscuros = capitulos.filter((c) => c.tono === 'dark');
+const [relieves, laminas, orfebreria, luz] = capitulos;
+const fondos = Object.fromEntries([laminas, orfebreria].map((c) => [c.serie, [c.estrella]]));
 
 const copy = {
   es: {
@@ -39,18 +39,22 @@ const copy = {
 }[lang];
 ---
 
-<Layout title={copy.title} description={copy.description} lang={lang} page="home" tone="over" perfil="huso">
+<Layout title={copy.title} description={copy.description} lang={lang} page="home" tone="over" fondos={fondos}>
   <HeroJourney lang={lang} />
   <SeriesIndex lang={lang} />
-  {claros.map((c) => <Chapter lang={lang} {...c} />)}
+  <SalaOscura obra={relieves.estrella}>
+    <Chapter lang={lang} {...relieves} />
+  </SalaOscura>
+  <Chapter lang={lang} {...laminas} />
+  <Chapter lang={lang} {...orfebreria} />
 
-  <SalaOscura>
-  {oscuros.map((c) => <Chapter lang={lang} {...c} />)}
+  <SalaOscura obra={luz.estrella}>
+  <Chapter lang={lang} {...luz} />
   <SalidaPieza lang={lang} />
 
   <section class="home-cta" aria-labelledby="cta-title" data-header-tone="dark">
     <div class="wrap md:flex md:items-end md:justify-between md:gap-12">
-      <div class="max-w-2xl">
+      <div class="velo max-w-2xl">
         <h2 id="cta-title" class="text-pared">{copy.ctaTitle}</h2>
         <p class="mt-4 max-w-[38ch] text-pared/80">{copy.ctaText}</p>
       </div>
