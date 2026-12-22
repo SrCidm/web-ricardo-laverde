@@ -1,6 +1,6 @@
 ---
 // Capítulo de una serie: la obra estrella a gran tamaño con la transición de su
-// serie (escena fija de 120 vh) y después 4 obras más en composición asimétrica.
+// serie (escena de ~80 vh) y después 4 obras más en una fila asimétrica (~40 vh).
 import ObraPicture from './ObraPicture.astro';
 import { contarPorSerie, getObra, obraAlt, series } from '../lib/obras';
 import type { Revelado } from '../data/capitulos';
@@ -60,7 +60,7 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     </div>
   </div>
 
-  <div class="chapter-more wrap">
+  <div class="chapter-more wrap" data-encendida={video ? '' : undefined}>
     <ul class="more-grid" role="list">
       {
         more.map((obra, i) => (
@@ -79,34 +79,37 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
           </li>
         ))
       }
+      <li class="more-end">
+        {
+          video && (
+            <Fragment>
+              <button type="button" class="btn btn-led" data-play aria-controls="video-encendida">
+                {videoLabel}
+              </button>
+              <p class="encendida-caption">{videoCaption}</p>
+            </Fragment>
+          )
+        }
+        <a href={routePath('obras', lang)} class="link font-display">
+          {verTodas}
+        </a>
+      </li>
     </ul>
 
     {
       video && (
-        <div class="encendida" data-encendida>
-          <button type="button" class="btn btn-led" data-play aria-controls="video-encendida">
-            {videoLabel}
-          </button>
-          <div class="encendida-frame" id="video-encendida" hidden>
-            <video
-              data-src="/video/rl-26-encendida.mp4"
-              playsinline
-              muted
-              controls
-              preload="none"
-              aria-label={videoCaption}
-            />
-          </div>
-          <p class="encendida-caption">{videoCaption}</p>
+        <div class="encendida-frame" id="video-encendida" hidden>
+          <video
+            data-src="/video/rl-26-encendida.mp4"
+            playsinline
+            muted
+            controls
+            preload="none"
+            aria-label={videoCaption}
+          />
         </div>
       )
     }
-
-    <p class="chapter-all">
-      <a href={routePath('obras', lang)} class="link font-display">
-        {verTodas}
-      </a>
-    </p>
   </div>
 </section>
 
@@ -125,12 +128,9 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
 
   .chapter-stage {
     display: grid;
-    grid-template-rows: auto 1fr;
-    gap: clamp(1rem, 2.5vh, 1.75rem);
-    padding-block: clamp(6rem, 13vh, 8rem) clamp(1.5rem, 4vh, 2.5rem);
+    gap: 1rem;
   }
 
-  /* Título y conteo en una línea, sobre la obra */
   .chapter-head {
     display: flex;
     flex-wrap: wrap;
@@ -156,6 +156,14 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
 
   .chapter-star {
     margin: 0;
+    /* La obra nunca pasa de un alto de pantalla cómodo, sea cual sea el ancho */
+    width: min(100%, 76vh * 4 / 3);
+    justify-self: end;
+    text-align: right;
+  }
+
+  .chapter-star .reveal {
+    aspect-ratio: 4 / 3;
   }
 
   .reveal {
@@ -167,38 +175,6 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     display: block;
     width: 100%;
     height: auto;
-  }
-
-  .chapter-star {
-    min-height: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    justify-items: end;
-  }
-
-  .chapter-star .reveal {
-    min-height: 0;
-    height: 100%;
-    max-width: 100%;
-    aspect-ratio: 4 / 3;
-  }
-
-  /* Móvil: la obra va justo bajo el título, sin estirar la fila */
-  @media (max-width: 767px) {
-    .chapter-stage {
-      grid-template-rows: auto auto;
-      align-content: center;
-    }
-
-    .chapter-star {
-      grid-template-rows: auto auto;
-      justify-items: stretch;
-    }
-
-    .chapter-star .reveal {
-      height: auto;
-      width: 100%;
-    }
   }
 
   .chapter-star .reveal :global(picture) {
@@ -213,6 +189,30 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     object-position: right bottom;
   }
 
+  /* Pantallas apaisadas: título a la izquierda y obra a la derecha, a toda la altura
+     de la escena. El título se ajusta al hueco que deja la obra. */
+  @media (min-width: 1024px) and (min-aspect-ratio: 3 / 2) {
+    .chapter-stage {
+      --star-w: calc((76vh - 2.25rem) * 4 / 3);
+      grid-template-columns: minmax(0, 1fr) var(--star-w);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .chapter-head {
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .chapter-title {
+      font-size: clamp(2rem, (min(100vw, 90rem) - 6.5rem - var(--star-w)) / 7.4, 5rem);
+    }
+
+    .chapter-star {
+      width: 100%;
+    }
+  }
+
   .chapter-caption,
   .more-caption {
     margin-top: 0.75rem;
@@ -223,7 +223,7 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
   }
 
   .chapter-more {
-    padding-block: clamp(1rem, 3vh, 2rem) clamp(2.5rem, 6vh, 4rem);
+    padding-block: clamp(0.75rem, 1.5vh, 1.25rem) clamp(1.25rem, 3vh, 2rem);
   }
 
   /* Composición asimétrica en una fila: anchos y alturas de arranque distintos */
@@ -234,11 +234,16 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     align-items: start;
   }
 
-  .more-1 {
-    margin-top: 3rem;
-  }
+  .more-1,
   .more-3 {
-    margin-top: 2rem;
+    margin-top: 1.5rem;
+  }
+
+  .more-end {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
   }
 
   @media (min-width: 768px) {
@@ -247,28 +252,39 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
       column-gap: clamp(1rem, 2vw, 2rem);
     }
     .more-0 {
-      grid-column: 1 / span 4;
+      grid-column: 1 / span 3;
     }
     .more-1 {
-      grid-column: 5 / span 3;
-      margin-top: 10vh;
+      grid-column: 4 / span 2;
+      margin-top: 7vh;
     }
     .more-2 {
-      grid-column: 8 / span 3;
-      margin-top: 3vh;
+      grid-column: 6 / span 3;
+      margin-top: 1.5vh;
     }
     .more-3 {
-      grid-column: 11 / span 2;
-      margin-top: 14vh;
+      grid-column: 9 / span 2;
+      margin-top: 5vh;
+    }
+    /* El cierre del capítulo ocupa el hueco del final de la fila */
+    .more-end {
+      grid-column: 1 / -1;
     }
   }
 
-  .chapter-all {
-    margin-top: clamp(1.5rem, 4vh, 2.5rem);
-    font-size: 1.125rem;
+  @media (min-width: 1024px) {
+    .more-end {
+      grid-column: 11 / span 2;
+      align-self: end;
+    }
+
+    .more-end .btn {
+      padding-inline: 1rem;
+      max-width: 100%;
+    }
   }
 
-  .is-dark .chapter-all :global(.link) {
+  .is-dark .more-end .link {
     color: theme('colors.pared');
     text-decoration-color: rgb(232 233 229 / 0.45);
   }
@@ -332,19 +348,16 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     top: 0;
     height: 2px;
     background: theme('colors.led');
-    box-shadow: 0 0 18px 4px rgb(43 71 232 / 0.7);
+    /* Halo en escalones, sin desenfoque: un blur aquí cuesta un tirón al entrar */
+    box-shadow:
+      0 0 0 2px rgb(43 71 232 / 0.4),
+      0 0 0 6px rgb(43 71 232 / 0.2),
+      0 0 0 12px rgb(43 71 232 / 0.1);
     opacity: 0;
     pointer-events: none;
   }
 
   /* Vídeo «Ver encendida» */
-  .encendida {
-    margin-top: clamp(3rem, 8vh, 5rem);
-    display: grid;
-    gap: 1rem;
-    justify-items: start;
-  }
-
   .btn-led {
     background: theme('colors.led');
     color: #fff;
@@ -355,6 +368,7 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
   }
 
   .encendida-frame {
+    margin-top: 2rem;
     width: 100%;
     max-width: 72rem;
     aspect-ratio: 16 / 9;
@@ -370,28 +384,20 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     opacity: 0.85;
   }
 
-  /* ——— Con movimiento: la estrella se revela mientras el capítulo entra y en
-     una escena fija corta (125 vh de alto → 25 vh fijos) ——— */
-  :global(html.motion) .chapter-pin {
-    height: 115vh;
-    height: 115lvh;
+  .chapter {
+    padding-top: clamp(1.25rem, 3vh, 2rem);
   }
 
-  :global(html.motion) .chapter-stage {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    height: 100lvh;
-    align-content: end;
-  }
-
-  @media (max-width: 767px) {
+  /* ——— Con movimiento, en apaisado: la escena mide 80 vh y la obra se queda fija
+     sus últimos vh, ya revelada ——— */
+  @media (min-width: 1024px) and (min-aspect-ratio: 3 / 2) {
     :global(html.motion) .chapter-pin {
-      height: 120svh;
+      height: 80vh;
     }
+
     :global(html.motion) .chapter-stage {
-      height: 100svh;
-      align-content: center;
+      position: sticky;
+      top: 12vh;
     }
   }
 

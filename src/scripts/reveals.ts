@@ -10,6 +10,21 @@ export type Reveal = (el: HTMLElement, t: number) => void;
 
 const fmt = (n: number) => n.toFixed(1);
 
+// Tamaño de cada figura en caché: se actualiza con ResizeObserver, no en cada pintado
+const sizes = new WeakMap<Element, [number, number]>();
+const watcher = new ResizeObserver((entries) => {
+  for (const e of entries) sizes.set(e.target, [e.contentRect.width, e.contentRect.height]);
+});
+function sizeOf(el: HTMLElement): [number, number] {
+  let size = sizes.get(el);
+  if (!size) {
+    size = [el.offsetWidth, el.offsetHeight];
+    sizes.set(el, size);
+    watcher.observe(el);
+  }
+  return size;
+}
+
 /** Caja de una forma normalizada (con su aspecto) que cubre la figura entera. */
 function coverBox(fw: number, fh: number, aspect: number, margin = 1.08) {
   let bw = fw * margin;
@@ -45,7 +60,7 @@ const slots = huso.slots.map((poly) => {
 
 export const revealHuso: Reveal = (el, t) => {
   if (done(el, t)) return;
-  const { width: fw, height: fh } = el.getBoundingClientRect();
+  const [fw, fh] = sizeOf(el);
   const box = coverBox(fw, fh, huso.aspect, 1.25);
   const e = easeInOut(t);
   const kx = 1 + e * 9; // cada ranura se abre en horizontal desde su eje
@@ -128,7 +143,7 @@ const curve = trazo.path as [number, number][];
 
 export const revealTrazo: Reveal = (el, t) => {
   if (done(el, t)) return;
-  const { width: fw, height: fh } = el.getBoundingClientRect();
+  const [fw, fh] = sizeOf(el);
   const box = coverBox(fw, fh, trazo.aspect, 0.9);
   const drawn = easeInOut(span(t, 0, 0.55));
   const count = Math.max(2, Math.round(drawn * curve.length));
@@ -153,7 +168,7 @@ export const revealBandas = (n = 10): Reveal => (el, t) => {
     if (line) line.style.opacity = '0';
     return;
   }
-  const { width: fw, height: fh } = el.getBoundingClientRect();
+  const [fw, fh] = sizeOf(el);
   const bh = fh / n;
   let d = '';
   let edge = fh;
@@ -182,9 +197,17 @@ export const revealRanura: Reveal = (el, t) => {
   el.style.clipPath = t >= 0.999 ? '' : `inset(${fmt(50 * (1 - e))}% 0 ${fmt(50 * (1 - e))}% 0)`;
 };
 
+// El óvalo se dibuja con path(), como los demás revelados: con ellipse() o inset() la
+// GPU estrena otro tipo de recorte a mitad del scroll y se nota un tirón.
 export const revealOvalo: Reveal = (el, t) => {
+  if (done(el, t)) return;
+  const [fw, fh] = sizeOf(el);
   const e = easeOut(t);
-  el.style.clipPath = t >= 0.999 ? '' : `ellipse(${fmt(e * 80)}% ${fmt(e * 80)}% at 50% 50%)`;
+  const rx = fmt(fw * 0.72 * e);
+  const ry = fmt(fh * 0.72 * e);
+  const w = fmt(fw * 1.44 * e);
+  el.style.clipPath =
+    e <= 0 ? 'inset(50%)' : `path(nonzero, 'M${fmt(fw * (0.5 - 0.72 * e))} ${fmt(fh / 2)} a${rx} ${ry} 0 1 0 ${w} 0 a${rx} ${ry} 0 1 0 -${w} 0 Z')`;
 };
 
 export const revelados = {

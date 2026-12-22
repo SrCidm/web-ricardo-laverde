@@ -30,46 +30,32 @@ export function initChapters(): void {
     const star = chapter.querySelector<HTMLElement>('[data-reveal="estrella"]')!;
     const caption = chapter.querySelector<HTMLElement>('[data-caption]')!;
     let t = 0;
-    let raf = 0;
-    const paint = () => {
-      raf = 0;
-      reveal.estrella(star, t);
-    };
     reveal.estrella(star, 0);
     // Las imágenes pueden cargar después: repintar con su tamaño real
     star.querySelector('img')?.addEventListener('load', () => reveal.estrella(star, t));
 
     ScrollTrigger.create({
       trigger: pin,
-      // Desde que el capítulo asoma a media pantalla hasta el final de la escena fija
-      start: 'top 55%',
+      // Desde que la obra asoma por abajo hasta que su escena cabe entera en pantalla
+      start: 'top 88%',
       end: 'bottom bottom',
       onUpdate: (self) => {
-        t = span(self.progress, 0.05, 0.85);
-        caption.style.opacity = String(span(self.progress, 0.8, 0.95));
-        if (!raf) raf = requestAnimationFrame(paint);
+        // Se pinta aquí mismo: ScrollTrigger ya avisa una vez por fotograma
+        t = span(self.progress, 0, 0.95);
+        reveal.estrella(star, t);
+        caption.style.opacity = String(span(self.progress, 0.75, 0.95));
       },
     });
 
     chapter.querySelectorAll<HTMLElement>('[data-reveal="acompanante"]').forEach((item) => {
       reveal.acompanante(item, 0);
       let ti = 0;
-      let rafi = 0;
       item.querySelector('img')?.addEventListener('load', () => reveal.acompanante(item, ti));
-      ScrollTrigger.create({
-        trigger: item,
-        start: 'top 92%',
-        end: 'top 52%',
-        onUpdate: (self) => {
-          ti = self.progress;
-          if (!rafi)
-            rafi = requestAnimationFrame(() => {
-              rafi = 0;
-              reveal.acompanante(item, ti);
-            });
-        },
-        onRefresh: (self) => reveal.acompanante(item, self.progress),
-      });
+      const paint = (self: { progress: number }) => {
+        ti = self.progress;
+        reveal.acompanante(item, ti);
+      };
+      ScrollTrigger.create({ trigger: item, start: 'top 98%', end: 'top 66%', onUpdate: paint, onRefresh: paint });
     });
   });
 }
