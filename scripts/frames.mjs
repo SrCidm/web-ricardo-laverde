@@ -1,5 +1,5 @@
 // Fotogramas del hero a partir de media/hero-video.mp4 (RL-26 encendida).
-// Uso: node scripts/frames.mjs [calidadWebP=68]
+// Uso: node scripts/frames.mjs [calidadWebP=38]
 //
 // - Escritorio: 120 fotogramas 1920×1080 → public/frames/hero/1920/NNN.webp
 // - Móvil: 60 fotogramas, recorte 1080×1080 centrado en la pieza → 960×960
@@ -14,7 +14,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 
 const root = path.resolve(import.meta.dirname, '..');
-const quality = Number(process.argv[2] ?? 68);
+const quality = Number(process.argv[2] ?? 38);
 const video = path.join(root, 'media/hero-video.mp4');
 const geometry = JSON.parse(fs.readFileSync(path.join(root, 'src/data/hero-geometry.json'), 'utf8'));
 const { width: W, height: H, frames: TOTAL } = geometry.source;

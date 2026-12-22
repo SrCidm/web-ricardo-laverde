@@ -66,6 +66,11 @@ def main(folder, out):
     for f in files:
         x0, y0, x1, y1 = bbox(piece_mask(cv2.imread(f)))
         boxes.append([round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)])
+    # El zoom del vídeo es continuo: un ajuste cúbico quita el ruido de ±1 px de la
+    # medida, para poder encuadrar cualquier fotograma sin que la pieza tiemble
+    t = np.linspace(0, 1, len(boxes))
+    cols = np.array(boxes, dtype=float).T
+    boxes = np.round(np.array([np.polyval(np.polyfit(t, c, 3), t) for c in cols]).T, 5).tolist()
     last = cv2.imread(files[-1])
     lb = bbox(piece_mask(last))
     peaks, joints, pitch = plates(last, lb)
