@@ -73,7 +73,7 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
   .site-header {
     --ink: theme('colors.grafito');
     --ink-soft: theme('colors.gris');
-    transition: background-color 200ms ease;
+    /* El cambio de tono es instantáneo: a medio fundido el menú no se leería */
   }
 
   /* 'over': tinta clara sin fondo, sobre la obra del hero */
@@ -109,7 +109,6 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
 
   .brand {
     color: var(--ink);
-    transition: color 200ms ease;
     font-weight: 650;
     font-stretch: 118%;
     font-size: 1.0625rem;
@@ -126,7 +125,6 @@ const items = navOrder.map((key) => ({ key, href: routePath(key, lang), label: t
     font-size: 1rem;
     color: var(--ink-soft);
     padding-block: 0.5rem;
-    transition: color 200ms ease;
   }
 
   .nav-link::after {
