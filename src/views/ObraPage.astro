@@ -1,0 +1,177 @@
+---
+// Ficha de una obra (versión básica: foto, datos que existan, contacto y anterior/
+// siguiente de su serie). La serie Luz se ve en la sala oscura; el resto, sobre Pared.
+import Layout from '../layouts/Layout.astro';
+import SalaOscura from '../components/SalaOscura.astro';
+import ObraPicture from '../components/ObraPicture.astro';
+import ClipObra from '../components/ClipObra.astro';
+import { getObras, medidasLabel, obraAlt, series, tituloReal, type Obra } from '../lib/obras';
+import { haloDe } from '../lib/color';
+import { perfilDe } from '../data/capitulos';
+import { obraPath, routePath, seriePath, type Lang } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
+
+interface Props {
+  obra: Obra;
+  lang: Lang;
+}
+
+const { obra, lang } = Astro.props;
+const t = useTranslations(lang);
+const { numero, serie, anio, tecnica, vista_de, video, imagenes } = obra.data;
+const oscura = serie === 'luz';
+const nombreSerie = series[serie].nombre;
+const titulo = tituloReal(obra, lang);
+const deSerie = (await getObras()).filter((o) => o.data.serie === serie);
+const i = deSerie.findIndex((o) => o.id === obra.id);
+const previa = deSerie[i - 1];
+const siguiente = deSerie[i + 1];
+const halo = await haloDe(obra);
+const alt = obraAlt(obra, lang);
+const description = lang === 'es' ? `${alt}. Escultura de Ricardo Laverde Laguna.` : `${alt}. Sculpture by Ricardo Laverde Laguna.`;
+const Sala = oscura ? SalaOscura : 'div';
+---
+
+<Layout
+  title={`${titulo || numero} | Ricardo Laverde Laguna`}
+  description={description}
+  lang={lang}
+  page="obras"
+  paths={{ es: obraPath(obra.id, 'es'), en: obraPath(obra.id, 'en') }}
+  tone={oscura ? 'dark' : 'light'}
+  perfil={perfilDe[serie]}
+>
+  <Sala>
+    <article class:list={['ficha wrap', oscura && 'is-dark']} aria-labelledby="page-title">
+      <div class="ficha-foto" style={`--halo:${halo};--ratio:${imagenes[0].width / imagenes[0].height}`}>
+        <span class="halo" aria-hidden="true"></span>
+        <ObraPicture src={imagenes[0]} alt={alt} sizes="(min-width: 1024px) 66vw, 100vw" loading="eager" fetchpriority="high" />
+      </div>
+
+      <div class="ficha-datos">
+        <h1 id="page-title" class="ficha-titulo">{titulo || numero}</h1>
+        <ul role="list">
+          {titulo && <li>{numero}</li>}
+          <li><a class="link" href={seriePath(serie, lang)}>{lang === 'es' ? `Serie ${nombreSerie}` : `${nombreSerie} series`}</a></li>
+          {vista_de && <li>{t('works.otherView')} <a class="link" href={obraPath(vista_de, lang)}>{vista_de.toUpperCase()}</a></li>}
+          {anio && <li>{anio}</li>}
+          {tecnica && <li>{tecnica}</li>}
+          <li>{medidasLabel(obra, lang)}</li>
+        </ul>
+        <a class="btn ficha-btn" href={`${routePath('contacto', lang)}?obra=${numero}`}>{t('work.ask')}</a>
+      </div>
+
+      {video && <div class="ficha-video"><ClipObra src={video} lang={lang} /></div>}
+
+      <nav class="ficha-nav" aria-label={lang === 'es' ? `Más obras de ${nombreSerie}` : `More ${nombreSerie} works`}>
+        {previa && <a class="link" rel="prev" href={obraPath(previa.id, lang)}>{t('work.prev')}: {previa.data.numero}</a>}
+        {siguiente && <a class="link ficha-sig" rel="next" href={obraPath(siguiente.id, lang)}>{t('work.next')}: {siguiente.data.numero}</a>}
+      </nav>
+    </article>
+  </Sala>
+</Layout>
+
+<style>
+  .ficha {
+    display: grid;
+    gap: 2rem;
+    padding-block: 5.5rem 4rem;
+    overflow-x: clip;
+  }
+
+  .ficha-foto {
+    position: relative;
+    isolation: isolate;
+    /* La foto entera cabe en pantalla, sea cual sea su proporción */
+    width: min(100%, 78vh * var(--ratio));
+    justify-self: end;
+  }
+
+  .ficha-foto :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  :global(html.motion) .ficha-foto .halo {
+    animation: halo-entra 700ms theme('transitionTimingFunction.out') both;
+  }
+
+  @keyframes halo-entra {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .ficha-datos {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 1.25rem;
+  }
+
+  .ficha-datos ul {
+    display: grid;
+    gap: 0.375rem;
+  }
+
+  .ficha-titulo {
+    font-size: clamp(2.5rem, 1.5rem + 3.5vw, 4.5rem);
+    font-weight: 700;
+    font-stretch: 125%;
+    line-height: 0.95;
+    color: inherit;
+  }
+
+  .ficha-video {
+    grid-column: 1 / -1;
+    max-width: 60rem;
+    margin-top: clamp(1rem, 6vh, 4rem);
+  }
+
+  .ficha-nav {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-top: 1rem;
+  }
+
+  .ficha-sig {
+    margin-left: auto;
+  }
+
+  .is-dark .link {
+    color: theme('colors.pared');
+    text-decoration-color: rgb(232 233 229 / 0.45);
+  }
+
+  .is-dark .ficha-btn {
+    background: theme('colors.pared');
+    color: theme('colors.grafito');
+  }
+
+  .is-dark .ficha-btn:hover {
+    background: #fff;
+  }
+
+  @media (min-width: 1024px) {
+    .ficha {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+      gap: 2.5rem;
+      padding-top: 7rem;
+    }
+
+    .ficha-datos {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .ficha-foto {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+</style>

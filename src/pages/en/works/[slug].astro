@@ -1,0 +1,10 @@
+---
+import ObraPage from '../../../views/ObraPage.astro';
+import { getObras } from '../../../lib/obras';
+
+export async function getStaticPaths() {
+  return (await getObras()).map((obra) => ({ params: { slug: obra.id }, props: { obra } }));
+}
+---
+
+<ObraPage obra={Astro.props.obra} lang="en" />

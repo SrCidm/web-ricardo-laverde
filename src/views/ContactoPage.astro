@@ -63,7 +63,7 @@ const copy = {
 }[lang];
 ---
 
-<Layout title={copy.title} description={copy.description} lang={lang} page="contacto">
+<Layout title={copy.title} description={copy.description} lang={lang} page="contacto" perfil="ola">
   <section class="wrap grid gap-14 pb-24 pt-28 md:grid-cols-12 md:pb-32 md:pt-40" aria-labelledby="page-title">
     <div class="md:col-span-5">
       <h1 id="page-title" class="page-title">{copy.heading}</h1>
@@ -123,6 +123,13 @@ const copy = {
   const form = document.getElementById('contact-form') as HTMLFormElement | null;
   const result = document.getElementById('result');
   const btn = document.getElementById('submit-btn') as HTMLButtonElement | null;
+
+  // Desde una ficha (?obra=RL-NN): el mensaje y el asunto llevan ya la obra
+  const obra = new URLSearchParams(location.search).get('obra');
+  if (form && obra && /^RL-\d{2}$/.test(obra)) {
+    (form.elements.namedItem('message') as HTMLTextAreaElement).value = `${obra}: `;
+    (form.elements.namedItem('subject') as HTMLInputElement).value += ` (${obra})`;
+  }
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -1,0 +1,77 @@
+---
+// Vídeo de la pieza: clip mudo en bucle. Se reproduce solo mientras se ve y solo sin
+// reduced-motion; un botón lo detiene. Sin movimiento o sin JS quedan los controles nativos.
+import { getImage } from 'astro:assets';
+import inicio from '../assets/hero/inicio-1920.jpg';
+import { useTranslations } from '../i18n/ui';
+import type { Lang } from '../i18n/routes';
+
+interface Props {
+  src: string;
+  lang: Lang;
+}
+
+const { src, lang } = Astro.props;
+const t = useTranslations(lang);
+const poster = await getImage({ src: inicio, width: 1280, format: 'webp', quality: 70 });
+---
+
+<figure class="clip" data-clip>
+  <video src={src} poster={poster.src} width="1920" height="1080" muted loop playsinline controls preload="none" aria-label={t('work.video')}></video>
+  <figcaption>
+    {t('work.video')}
+    <button type="button" class="link" data-clip-toggle data-play={t('work.video.play')} data-pause={t('work.video.pause')} hidden>{t('work.video.pause')}</button>
+  </figcaption>
+</figure>
+
+<style>
+  .clip {
+    margin: 0;
+  }
+
+  .clip video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background: #000;
+  }
+
+  .clip figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .clip button {
+    color: inherit;
+  }
+</style>
+
+<script>
+  import { motionEnabled } from '../scripts/motion-flag';
+
+  document.querySelectorAll<HTMLElement>('[data-clip]').forEach((clip) => {
+    if (!motionEnabled()) return;
+    const video = clip.querySelector('video')!;
+    const boton = clip.querySelector<HTMLButtonElement>('[data-clip-toggle]')!;
+    let parado = false; // lo ha detenido el usuario
+    video.controls = false;
+    boton.hidden = false;
+    boton.addEventListener('click', () => {
+      parado = !parado;
+      boton.textContent = (parado ? boton.dataset.play : boton.dataset.pause) ?? '';
+      if (parado) video.pause();
+      else video.play().catch(() => {});
+    });
+    new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting && !parado) video.play().catch(() => (video.controls = true));
+        else video.pause();
+      },
+      { threshold: 0.25 },
+    ).observe(video);
+  });
+</script>

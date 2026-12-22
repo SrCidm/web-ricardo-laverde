@@ -1,0 +1,261 @@
+---
+// Índice de obras con filtro por serie. El estado vive en ?serie= (se puede enlazar y
+// funciona con atrás/adelante). Los conteos son piezas únicas: RL-25 es otra vista de
+// RL-26, así que se muestra con su nota pero no suma.
+import ObraPicture from './ObraPicture.astro';
+import { contarPorSerie, getObras, obraAlt, ordenSeries, series } from '../lib/obras';
+import { perfilDe, perfilObras } from '../data/capitulos';
+import { obraPath, type Lang } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  /** Cuántas imágenes iniciales se cargan sin lazy-loading. */
+  eager?: number;
+}
+
+const { lang, eager = 3 } = Astro.props;
+const t = useTranslations(lang);
+const obras = await getObras();
+const cuenta = await contarPorSerie();
+const total = Object.values(cuenta).reduce((a, b) => a + b, 0);
+const filtros = [
+  { id: 'todas', nombre: t('works.filter.all'), n: total, perfil: perfilObras },
+  ...ordenSeries.map((id) => ({ id, nombre: series[id].nombre, n: cuenta[id], perfil: perfilDe[id] })),
+];
+---
+
+<div class="filtro" role="group" aria-label={t('works.filter')} data-filtro hidden>
+  {
+    filtros.map((f) => (
+      <button type="button" class="filtro-btn font-display" data-serie={f.id} data-perfil-serie={f.perfil} data-n={f.n} aria-pressed={f.id === 'todas' ? 'true' : 'false'}>
+        {f.nombre}
+      </button>
+    ))
+  }
+</div>
+<p class="cuenta" role="status" data-cuenta data-unidad={t('works.count')}>{total} {t('works.count')}</p>
+
+<ul class="obras-grid" role="list" data-grid>
+  {
+    obras.map((obra, index) => (
+      <li class="obra" data-serie={obra.data.serie}>
+        <a href={obraPath(obra.id, lang)} class="obra-link">
+          <span class="obra-foto">
+            <ObraPicture
+              src={obra.data.imagenes[0]}
+              alt={obraAlt(obra, lang)}
+              sizes="(min-width: 1280px) 23vw, (min-width: 1024px) 30vw, (min-width: 640px) 46vw, 92vw"
+              loading={index < eager ? 'eager' : 'lazy'}
+            />
+          </span>
+          <span class="obra-caption">
+            <span class="obra-num tabular" aria-hidden="true">{obra.data.numero}</span>
+            <span class="obra-serie">
+              {obra.data.vista_de ? (
+                <span>{t('works.otherView')} {obra.data.vista_de.toUpperCase()}</span>
+              ) : (
+                <Fragment>
+                  <span class={`swatch swatch-${obra.data.serie}`} aria-hidden="true" />
+                  <span aria-hidden="true">{series[obra.data.serie].nombre}</span>
+                </Fragment>
+              )}
+            </span>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<!-- Antes de pintar la rejilla: aplicar ?serie= para que nunca se vean las demás series -->
+<script is:inline>
+  (() => {
+    const grupo = document.querySelector('[data-filtro]');
+    const grid = document.querySelector('[data-grid]');
+    const cuenta = document.querySelector('[data-cuenta]');
+    const botones = [...grupo.querySelectorAll('button')];
+    grupo.hidden = false;
+    window.__filtro = {
+      leer() {
+        const s = new URLSearchParams(location.search).get('serie');
+        return botones.some((b) => b.dataset.serie === s) ? s : 'todas';
+      },
+      aplicar(serie) {
+        let boton;
+        for (const b of botones) {
+          const on = b.dataset.serie === serie;
+          b.setAttribute('aria-pressed', String(on));
+          if (on) boton = b;
+        }
+        for (const li of grid.children) li.hidden = serie !== 'todas' && li.dataset.serie !== serie;
+        cuenta.textContent = `${boton.dataset.n} ${cuenta.dataset.unidad}`;
+        document.body.dataset.perfil = boton.dataset.perfilSerie;
+        // El cambio de idioma conserva el filtro
+        for (const a of document.querySelectorAll('[data-lang-switch]')) a.search = serie === 'todas' ? '' : `?serie=${serie}`;
+      },
+    };
+    window.__filtro.aplicar(window.__filtro.leer());
+  })();
+</script>
+
+<style>
+  .filtro {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+  }
+
+  .filtro[hidden] {
+    display: none;
+  }
+
+  .filtro-btn {
+    position: relative;
+    min-height: 2.75rem;
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+    font-weight: 500;
+    font-stretch: 108%;
+    line-height: 1.2;
+    color: theme('colors.gris');
+    transition: color 200ms ease;
+  }
+
+  .filtro-btn::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0.3rem;
+    height: 2px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 240ms theme('transitionTimingFunction.out');
+  }
+
+  .filtro-btn[aria-pressed='true'] {
+    color: theme('colors.grafito');
+    font-weight: 650;
+  }
+
+  .filtro-btn[aria-pressed='true']::after {
+    transform: scaleX(1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .filtro-btn:hover {
+      color: theme('colors.grafito');
+    }
+  }
+
+  .cuenta {
+    margin-block: 0.5rem clamp(1.5rem, 3vw, 2.5rem);
+    color: theme('colors.gris');
+  }
+
+  .obras-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: clamp(2rem, 4vw, 3.5rem) clamp(1rem, 2.5vw, 2rem);
+  }
+
+  .obra-link {
+    display: block;
+  }
+
+  .obra-foto {
+    display: block;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #d3d4d2;
+  }
+
+  .obra-foto :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .obra-caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+    color: theme('colors.gris');
+  }
+
+  .obra-num {
+    font-family: theme('fontFamily.display');
+    font-weight: 600;
+    font-stretch: 110%;
+    color: theme('colors.grafito');
+  }
+
+  .obra-link:hover .obra-num {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .obra-serie {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+  .swatch-luz {
+    background: theme('colors.led');
+  }
+  .swatch-relieves {
+    background: theme('colors.relieve');
+  }
+  .swatch-laminas {
+    background: theme('colors.agua');
+    box-shadow: inset 0 0 0 1px theme('colors.gris / 35%');
+  }
+  .swatch-orfebreria {
+    background: theme('colors.grafito');
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .filtro-btn::after {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { setPerfil, type Perfil } from '../scripts/lineas';
+
+  const filtro = (window as any).__filtro as { leer(): string; aplicar(serie: string): void };
+  const grupo = document.querySelector<HTMLElement>('[data-filtro]')!;
+  const grid = document.querySelector<HTMLElement>('[data-grid]')!;
+  let turno = 0;
+
+  /** Fundido corto: sale lo que había, cambia el filtro y entra lo nuevo. */
+  async function cambiar(serie: string) {
+    const mio = ++turno;
+    await grid.animate({ opacity: 0 }, { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+    if (mio !== turno) return; // otro clic ha llegado antes
+    filtro.aplicar(serie);
+    setPerfil(document.body.dataset.perfil as Perfil);
+    grid.getAnimations().forEach((a) => a.cancel());
+    grid.animate({ opacity: [0, 1] }, { duration: 180, easing: 'ease-out' });
+  }
+
+  grupo.addEventListener('click', (e) => {
+    const serie = (e.target as HTMLElement).closest<HTMLElement>('[data-serie]')?.dataset.serie;
+    if (!serie || serie === filtro.leer()) return;
+    const url = new URL(location.href);
+    if (serie === 'todas') url.searchParams.delete('serie');
+    else url.searchParams.set('serie', serie);
+    history.pushState(null, '', url);
+    cambiar(serie);
+  });
+  window.addEventListener('popstate', () => cambiar(filtro.leer()));
+</script>

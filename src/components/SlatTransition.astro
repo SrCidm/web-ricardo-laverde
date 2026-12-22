@@ -77,14 +77,10 @@
       return frames;
     }
 
-    // Página saliente: no hay transición al abrir el visor ni en anclas de la misma página.
+    // Página saliente: no hay transición en anclas de la misma página.
     window.addEventListener('pageswap', (event) => {
       const vt = event.viewTransition;
       if (!vt) return;
-      if (document.documentElement.dataset.lightbox === 'open') {
-        vt.skipTransition();
-        return;
-      }
       const target = event.activation && event.activation.entry && event.activation.entry.url;
       if (target) {
         const url = new URL(target);
