@@ -1,10 +1,13 @@
 ---
 // Portada v2: acercarse a la pieza (RL-26), índice de series y un capítulo por
-// serie (Relieves → Láminas → Orfebrería → Luz). Cierra en la sala oscura.
+// serie (Relieves → Láminas → Orfebrería → Luz). Cierra en la sala oscura, saliendo
+// de la pieza por la que se entró.
 import Layout from '../layouts/Layout.astro';
 import HeroJourney from '../components/hero/HeroJourney.astro';
 import SeriesIndex from '../components/SeriesIndex.astro';
 import Chapter from '../components/Chapter.astro';
+import SalaOscura from '../components/SalaOscura.astro';
+import SalidaPieza from '../components/hero/SalidaPieza.astro';
 import { capitulos } from '../data/capitulos';
 import { routePath, type Lang } from '../i18n/routes';
 
@@ -13,6 +16,8 @@ interface Props {
 }
 
 const { lang } = Astro.props;
+const claros = capitulos.filter((c) => c.tono === 'light');
+const oscuros = capitulos.filter((c) => c.tono === 'dark');
 
 const copy = {
   es: {
@@ -34,10 +39,14 @@ const copy = {
 }[lang];
 ---
 
-<Layout title={copy.title} description={copy.description} lang={lang} page="home" tone="over">
+<Layout title={copy.title} description={copy.description} lang={lang} page="home" tone="over" perfil="huso">
   <HeroJourney lang={lang} />
   <SeriesIndex lang={lang} />
-  {capitulos.map((c) => <Chapter lang={lang} {...c} />)}
+  {claros.map((c) => <Chapter lang={lang} {...c} />)}
+
+  <SalaOscura>
+  {oscuros.map((c) => <Chapter lang={lang} {...c} />)}
+  <SalidaPieza lang={lang} />
 
   <section class="home-cta" aria-labelledby="cta-title" data-header-tone="dark">
     <div class="wrap md:flex md:items-end md:justify-between md:gap-12">
@@ -48,17 +57,13 @@ const copy = {
       <a href={routePath('contacto', lang)} class="btn btn-pared mt-8 shrink-0 md:mt-0">{copy.ctaButton}</a>
     </div>
   </section>
+  </SalaOscura>
 </Layout>
 
 <style>
   .home-cta {
-    background: theme('colors.noche');
+    position: relative;
     padding-block: clamp(3rem, 9vh, 6rem);
-    border-top: 1px solid rgb(232 233 229 / 0.12);
-  }
-
-  .home-cta :focus-visible {
-    outline-color: theme('colors.agua');
   }
 
   .btn-pared {
@@ -72,6 +77,6 @@ const copy = {
 </style>
 
 <script>
-  import { initChapters } from '../scripts/chapters';
-  initChapters();
+  import { afterPaint } from '../scripts/after-paint';
+  afterPaint(() => import('../scripts/chapters').then((m) => m.initChapters()));
 </script>

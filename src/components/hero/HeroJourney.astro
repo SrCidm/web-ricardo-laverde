@@ -25,12 +25,12 @@ const { lang } = Astro.props;
 const t = useTranslations(lang);
 const alt = lang === 'es' ? 'RL-26, serie Luz' : 'RL-26, Luz series';
 
-async function sources(desktop: ImageMetadata, mobile: ImageMetadata) {
+async function sources(desktop: ImageMetadata, mobile: ImageMetadata, quality = 60) {
   const [dAvif1920, dAvif1280, dWebp1920, mAvif, mWebp] = await Promise.all([
-    getImage({ src: desktop, width: 1920, format: 'avif', quality: 60 }),
-    getImage({ src: desktop, width: 1280, format: 'avif', quality: 60 }),
+    getImage({ src: desktop, width: 1920, format: 'avif', quality }),
+    getImage({ src: desktop, width: 1280, format: 'avif', quality }),
     getImage({ src: desktop, width: 1920, format: 'webp', quality: 70 }),
-    getImage({ src: mobile, width: 960, format: 'avif', quality: 60 }),
+    getImage({ src: mobile, width: 960, format: 'avif', quality }),
     getImage({ src: mobile, width: 960, format: 'webp', quality: 70 }),
   ]);
   return {
@@ -41,7 +41,8 @@ async function sources(desktop: ImageMetadata, mobile: ImageMetadata) {
   };
 }
 
-const inicio = await sources(inicio1920, inicio960);
+// El póster de inicio se ve en penumbra (30 % de brillo): basta menos calidad
+const inicio = await sources(inicio1920, inicio960, 42);
 const encendida = await sources(encendida1920, encendida960);
 
 // Datos para el script: centro de la pieza en el primer fotograma (encuadre del póster)
@@ -83,7 +84,6 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
     </picture>
 
     <canvas class="hero-canvas" aria-hidden="true"></canvas>
-    <div class="hero-sala" aria-hidden="true"></div>
 
     <div class="hero-name" data-hero-name>
       <p class="name-first font-display" aria-hidden="true">Ricardo</p>
@@ -107,7 +107,6 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
   /* ——— Estado base: sin movimiento (reduced-motion o sin JS) ——— */
   .hero {
     position: relative;
-    background: theme('colors.pared');
   }
 
   .hero-stage {
@@ -129,13 +128,11 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
 
   .poster-inicio,
   .hero-canvas,
-  .hero-sala,
   .hero-hint {
     display: none;
   }
 
   .hero-name {
-    background: theme('colors.pared');
     color: theme('colors.grafito');
     padding: clamp(3rem, 8vh, 5rem) clamp(1rem, 4vw, 2.75rem) 1.5rem;
     font-size: clamp(3.25rem, 15vw, 10rem);
@@ -173,7 +170,6 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
   .hero-copy {
     display: grid;
     gap: 1.25rem;
-    background: theme('colors.pared');
     color: theme('colors.grafito');
     padding: 0 clamp(1rem, 4vw, 2.75rem) clamp(3rem, 8vh, 5rem);
     max-width: 62rem;
@@ -257,14 +253,6 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
     transform-origin: 50% 50%;
   }
 
-  :global(html.motion) .hero-sala {
-    display: block;
-    position: absolute;
-    inset: 0;
-    background: theme('colors.pared');
-    opacity: 0;
-  }
-
   :global(html.motion) .hero-name {
     position: absolute;
     left: 0;
@@ -329,6 +317,6 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
 </style>
 
 <script>
-  import { initHeroJourney } from '../../scripts/hero-journey';
-  initHeroJourney();
+  import { afterPaint } from '../../scripts/after-paint';
+  afterPaint(() => import('../../scripts/hero-journey').then((m) => m.initHeroJourney()));
 </script>

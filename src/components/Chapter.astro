@@ -3,9 +3,10 @@
 // serie (escena de ~80 vh) y después 4 obras más en una fila asimétrica (~40 vh).
 import ObraPicture from './ObraPicture.astro';
 import { contarPorSerie, getObra, obraAlt, series } from '../lib/obras';
-import type { Revelado } from '../data/capitulos';
+import type { Perfil, Revelado } from '../data/capitulos';
 import type { Serie } from '../lib/obras';
-import { routePath, type Lang } from '../i18n/routes';
+import { haloDe } from '../lib/color';
+import { seriePath, type Lang } from '../i18n/routes';
 
 interface Props {
   lang: Lang;
@@ -13,19 +14,18 @@ interface Props {
   estrella: string;
   acompanantes: string[];
   revelado: Revelado;
+  perfil: Perfil;
   tono: 'light' | 'dark';
 }
 
-const { lang, serie, estrella, acompanantes, revelado, tono } = Astro.props;
+const { lang, serie, estrella, acompanantes, revelado, perfil, tono } = Astro.props;
 const star = await getObra(estrella);
+const halo = await haloDe(star);
 const more = await Promise.all(acompanantes.map(getObra));
 const total = (await contarPorSerie())[serie];
 const nombre = series[serie].nombre;
 const verTodas = lang === 'es' ? `Ver las ${total} obras de ${nombre}` : `See all ${total} ${nombre} works`;
 const conteo = lang === 'es' ? `${total} obras` : `${total} works`;
-const video = serie === 'luz';
-const videoLabel = lang === 'es' ? 'Ver encendida' : 'See it lit';
-const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, encendida.' : 'RL-26, Luz series. The opening piece, lit.';
 ---
 
 <section
@@ -34,6 +34,7 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
   aria-labelledby={`titulo-${serie}`}
   data-header-tone={tono}
   data-chapter={revelado}
+  data-perfil={perfil}
   tabindex="-1"
 >
   <div class="chapter-pin">
@@ -45,7 +46,8 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
           {conteo}
         </p>
       </header>
-      <figure class="chapter-star">
+      <figure class="chapter-star" style={`--halo:${halo}`}>
+        <span class="halo" data-halo aria-hidden="true"></span>
         <div class="reveal" data-reveal="estrella">
           <ObraPicture
             src={star.data.imagenes[0]}
@@ -60,7 +62,7 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     </div>
   </div>
 
-  <div class="chapter-more wrap" data-encendida={video ? '' : undefined}>
+  <div class="chapter-more wrap">
     <ul class="more-grid" role="list">
       {
         more.map((obra, i) => (
@@ -80,49 +82,24 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
         ))
       }
       <li class="more-end">
-        {
-          video && (
-            <Fragment>
-              <button type="button" class="btn btn-led" data-play aria-controls="video-encendida">
-                {videoLabel}
-              </button>
-              <p class="encendida-caption">{videoCaption}</p>
-            </Fragment>
-          )
-        }
-        <a href={routePath('obras', lang)} class="link font-display">
+        <a href={seriePath(serie, lang)} class="link font-display">
           {verTodas}
         </a>
       </li>
     </ul>
-
-    {
-      video && (
-        <div class="encendida-frame" id="video-encendida" hidden>
-          <video
-            data-src="/video/rl-26-encendida.mp4"
-            playsinline
-            muted
-            controls
-            preload="none"
-            aria-label={videoCaption}
-          />
-        </div>
-      )
-    }
   </div>
 </section>
 
 <style>
   .chapter {
     position: relative;
-    background: theme('colors.pared');
     color: theme('colors.grafito');
     outline: none;
+    /* El halo de la obra puede salirse del ancho sin crear scroll horizontal */
+    overflow-x: clip;
   }
 
   .chapter.is-dark {
-    background: theme('colors.noche');
     color: theme('colors.pared');
   }
 
@@ -132,6 +109,8 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
   }
 
   .chapter-head {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -155,6 +134,8 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
   }
 
   .chapter-star {
+    position: relative;
+    isolation: isolate;
     margin: 0;
     /* La obra nunca pasa de un alto de pantalla cómodo, sea cual sea el ancho */
     width: min(100%, 76vh * 4 / 3);
@@ -223,6 +204,7 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
   }
 
   .chapter-more {
+    position: relative;
     padding-block: clamp(0.75rem, 1.5vh, 1.25rem) clamp(1.25rem, 3vh, 2rem);
   }
 
@@ -276,11 +258,6 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     .more-end {
       grid-column: 11 / span 2;
       align-self: end;
-    }
-
-    .more-end .btn {
-      padding-inline: 1rem;
-      max-width: 100%;
     }
   }
 
@@ -357,33 +334,6 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     pointer-events: none;
   }
 
-  /* Vídeo «Ver encendida» */
-  .btn-led {
-    background: theme('colors.led');
-    color: #fff;
-  }
-
-  .btn-led:hover {
-    background: #2238c4;
-  }
-
-  .encendida-frame {
-    margin-top: 2rem;
-    width: 100%;
-    max-width: 72rem;
-    aspect-ratio: 16 / 9;
-    background: #000;
-  }
-
-  .encendida-frame video {
-    width: 100%;
-    height: 100%;
-  }
-
-  .encendida-caption {
-    opacity: 0.85;
-  }
-
   .chapter {
     padding-top: clamp(1.25rem, 3vh, 2rem);
   }
@@ -401,7 +351,8 @@ const videoCaption = lang === 'es' ? 'RL-26, serie Luz. La pieza del inicio, enc
     }
   }
 
-  :global(html.motion) .chapter-caption {
+  :global(html.motion) .chapter-caption,
+  :global(html.motion) .halo {
     opacity: 0;
   }
 </style>

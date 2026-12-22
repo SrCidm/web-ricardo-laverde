@@ -16,9 +16,14 @@ export function routePath(key: RouteKey, lang: Lang): string {
   return routes[key][lang];
 }
 
-// Fichas de obra (las rutas se crean en la sesión 2)
+// Fichas de obra
 export function obraPath(id: string, lang: Lang): string {
   return lang === 'es' ? `/obras/${id}/` : `/en/works/${id}/`;
+}
+
+/** /obras filtrada por una serie: /obras/?serie=luz */
+export function seriePath(serie: string, lang: Lang): string {
+  return `${routes.obras[lang]}?serie=${serie}`;
 }
 
 export function langFromPath(pathname: string): Lang {

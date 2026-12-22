@@ -1,0 +1,99 @@
+---
+// Cierre del capítulo Luz, «Salir de la pieza»: escena fija de ~60 vh que recorre al
+// revés los fotogramas del hero, de dentro de las placas a la pieza entera, y baja la
+// luz hasta la penumbra del inicio. Va dentro de la sala oscura.
+// Sin movimiento (reduced-motion o sin JS): imagen fija de la pieza en penumbra.
+import { Picture } from 'astro:assets';
+import inicio from '../../assets/hero/inicio-1920.jpg';
+import type { Lang } from '../../i18n/routes';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const alt = lang === 'es' ? 'RL-26, serie Luz, en penumbra' : 'RL-26, Luz series, in half-light';
+---
+
+<div class="salida" data-salida>
+  <div class="salida-stage">
+    <canvas class="salida-canvas" role="img" aria-label={alt}></canvas>
+    <Picture src={inicio} alt={alt} formats={['avif', 'webp']} widths={[960, 1920]} sizes="100vw" loading="lazy" class="salida-fija" />
+  </div>
+</div>
+
+<style>
+  .salida-canvas {
+    display: none;
+  }
+
+  .salida-stage {
+    overflow: hidden;
+  }
+
+  /* La misma penumbra con la que empieza la portada; el negro del vídeo se funde con Noche */
+  .salida-stage :global(.salida-fija) {
+    display: block;
+    width: 100%;
+    height: min(70vh, 56.25vw);
+    object-fit: cover;
+    object-position: 50% 55%;
+    filter: brightness(0.42) saturate(0.35);
+    mix-blend-mode: lighten;
+  }
+
+  @media (max-width: 767px) {
+    .salida-stage :global(.salida-fija) {
+      height: 75vw;
+    }
+  }
+
+  /* Los bordes disueltos se solapan con el final del capítulo y con el contacto: el
+     cierre alarga la página lo justo */
+  :global(html.motion) .salida {
+    height: 160vh;
+    height: 160lvh;
+    margin-block: -10vh -16vh;
+    pointer-events: none;
+  }
+
+  :global(html.motion) .salida-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100lvh;
+  }
+
+  /* En vertical la pieza no llena el alto: escena más baja, centrada */
+  @media (max-width: 767px) {
+    :global(html.motion) .salida {
+      height: 130svh;
+      margin-block: -4svh -8svh;
+    }
+
+    :global(html.motion) .salida-stage {
+      top: 15svh;
+      height: 70svh;
+    }
+  }
+
+  :global(html.motion) .salida-stage :global(picture) {
+    display: none;
+  }
+
+  /* Los bordes de la escena se disuelven en el fondo de la sala */
+  :global(html.motion) .salida-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transform-origin: 50% 50%;
+    -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 78%, transparent);
+    mask-image: linear-gradient(transparent, #000 16%, #000 78%, transparent);
+  }
+</style>
+
+<script>
+  import { afterPaint } from '../../scripts/after-paint';
+  afterPaint(() => import('../../scripts/salida').then((m) => m.initSalida()));
+</script>
