@@ -17,12 +17,12 @@ const SCENES = {
   nombre: [0.58, 0.71],
   lados: [0.665, 0.74],
   texto: [0.665, 0.75],
-  resplandor: [0.45, 0.63],
+  resplandor: [0.43, 0.6],
   sala: [0.77, 0.985],
 } as const satisfies Record<string, readonly [number, number]>;
 // Entre estas dos luces ninguna de las dos tintas llega a 4,5:1 sobre el fondo: la sala
 // las cruza de golpe, como un interruptor, y ahí mismo cambia la tinta.
-const INTERRUPTOR = [0.004, 0.38] as const;
+const INTERRUPTOR = [0.004, 0.47] as const;
 const NAME_PLATES = 6;
 const PARED = 'rgb(232, 233, 229)';
 const GRAFITO = 'rgb(27, 28, 32)';
@@ -38,6 +38,7 @@ export function initHeroJourney(): void {
   const nameBox = hero.querySelector<HTMLElement>('[data-hero-name]')!;
   const nameFirst = nameBox.querySelector<HTMLElement>('.name-first')!;
   const nameLast = nameBox.querySelector<HTMLElement>('.name-last')!;
+  const nameSides = [nameFirst, nameLast].map((el) => el.firstElementChild as HTMLElement);
   const nameDark = nameBox.querySelector<HTMLElement>('.name-dark')!;
   const nameLight = nameBox.querySelector<HTMLElement>('.name-light')!;
   const lightSlats = Array.from(nameBox.querySelectorAll<HTMLElement>('.name-light .slat-text'));
@@ -53,7 +54,7 @@ export function initHeroJourney(): void {
   const requestRender = () => {
     if (!raf) raf = requestAnimationFrame(render);
   };
-  const film = createFilm(stage, canvas, { refresh: requestRender });
+  const film = createFilm(stage, canvas, { refresh: requestRender, fallback: poster.querySelector('img')! });
 
   // ——— Nombre alineado con las placas ———
   function layoutName() {
@@ -91,16 +92,13 @@ export function initHeroJourney(): void {
   function render() {
     raf = 0;
     const p = progress;
-    const shot = film.paint({
-      cam: span(p, ...SCENES.camara),
-      on: span(p, ...SCENES.encendido),
-      glow: easeInOut(span(p, ...SCENES.resplandor)),
-    });
-    // Primer fotograma disponible: el canvas sustituye al póster
-    if (shot.ready && canvas.style.visibility !== 'visible') {
-      canvas.style.visibility = 'visible';
-      poster.style.visibility = 'hidden';
-    }
+    const glow = easeInOut(span(p, ...SCENES.resplandor));
+    const shot = film.paint({ cam: span(p, ...SCENES.camara), on: span(p, ...SCENES.encendido), glow });
+    // El canvas sustituye al póster en cuanto tiene un fotograma y, en todo caso, desde el
+    // resplandor: el póster es negro y no puede quedarse detrás del nombre ni de la sala.
+    const lista = shot.ready || glow > 0;
+    canvas.style.visibility = lista ? 'visible' : 'hidden';
+    poster.style.visibility = lista ? 'hidden' : 'visible';
 
     // Nombre: cada lámina sube a su sitio con un pequeño escalonado
     const nameP = span(p, ...SCENES.nombre);
@@ -110,11 +108,13 @@ export function initHeroJourney(): void {
       el.style.transform = y;
       darkSlats[i].style.transform = y;
     });
+    // «Ricardo» y «Laguna» suben tras su línea: sin fundidos, que pasarían por poco contraste
     const side = easeOut(span(p, ...SCENES.lados));
-    nameFirst.style.opacity = nameLast.style.opacity = String(side);
+    for (const el of nameSides) el.style.transform = `translate3d(0, ${((1 - side) * 150).toFixed(1)}%, 0)`;
 
     // Texto y pista
-    copy.style.opacity = String(easeOut(span(p, ...SCENES.texto)));
+    const leer = span(p, ...SCENES.texto);
+    copy.style.clipPath = leer < 1 ? `inset(0 0 ${((1 - leer) * 100).toFixed(1)}% 0)` : 'none';
     hint.style.opacity = String(1 - span(p, 0, 0.04));
 
     // Luces de sala: el canvas se funde y aparece el fondo de la página

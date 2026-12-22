@@ -165,12 +165,14 @@ export interface Shot {
 export interface FilmOptions {
   /** Llamar cuando haya un fotograma mejor que el pintado. */
   refresh: () => void;
+  /** Primer fotograma (el póster) para pintar mientras no haya llegado ninguno. */
+  fallback?: HTMLImageElement;
   /** Sube el negro del vídeo a Noche, para fundirse con la sala oscura. */
   floor?: boolean;
 }
 
 /** Una pantalla de la película: tamaño, cámara y pintado sobre un canvas. */
-export function createFilm(stage: HTMLElement, canvas: HTMLCanvasElement, { refresh, floor = false }: FilmOptions) {
+export function createFilm(stage: HTMLElement, canvas: HTMLCanvasElement, { refresh, fallback, floor = false }: FilmOptions) {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const blurA = document.createElement('canvas');
   const blurB = document.createElement('canvas');
@@ -235,8 +237,12 @@ export function createFilm(stage: HTMLElement, canvas: HTMLCanvasElement, { refr
   function paint({ cam: camP, on, glow }: Shot) {
     active = viewer;
     viewer.wanted = Math.round(camP * (set.count - 1));
-    const drawn = frameFor(viewer.wanted);
-    const bmp = bitmaps.get(drawn);
+    let drawn = frameFor(viewer.wanted);
+    let bmp: CanvasImageSource | undefined = bitmaps.get(drawn);
+    if (!bmp && fallback?.complete && fallback.naturalWidth) {
+      drawn = 0;
+      bmp = fallback;
+    }
     const cam = camera(camP, viewer.wanted);
     const c = ctx;
     const cw = canvas.width;

@@ -86,12 +86,12 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
     <canvas class="hero-canvas" aria-hidden="true"></canvas>
 
     <div class="hero-name" data-hero-name>
-      <p class="name-first font-display" aria-hidden="true">Ricardo</p>
+      <p class="name-first font-display" aria-hidden="true"><span>Ricardo</span></p>
       <span class="name-word">
         <SlatName word="Laverde" slats={6} class="name-layer name-light" />
         <SlatName word="Laverde" slats={6} class="name-layer name-dark" />
       </span>
-      <p class="name-last font-display" aria-hidden="true">Laguna</p>
+      <p class="name-last font-display" aria-hidden="true"><span>Laguna</span></p>
     </div>
 
     <div class="hero-copy" data-hero-copy>
@@ -281,7 +281,16 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
   :global(html.motion) .name-last {
     position: relative;
     color: theme('colors.pared');
-    opacity: 0;
+    /* Suben desde detrás de su línea, como las láminas: el nombre nunca está a medio fundir */
+    overflow: hidden;
+    padding-block: 0.12em 0.22em;
+    margin-block: -0.04em -0.14em;
+  }
+
+  :global(html.motion) .name-first span,
+  :global(html.motion) .name-last span {
+    display: inline-block;
+    transform: translateY(150%);
   }
 
   :global(html.motion) .name-last {
@@ -296,7 +305,7 @@ const quote = lang === 'es' ? `«${t('hero.quote')}»` : `“${t('hero.quote')}�
     padding: 0;
     background: none;
     color: theme('colors.pared');
-    opacity: 0;
+    clip-path: inset(0 0 100% 0);
   }
 
   :global(html.motion) .hero-hint {
