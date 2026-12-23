@@ -30,6 +30,16 @@ export const ui = {
     'works.otherView': 'Otra vista de',
     'works.medidas.consultar': 'Medidas a consultar',
 
+    'gallery.enter': 'Recorrer la sala',
+    'gallery.toGrid': 'Ver en cuadrícula',
+    'gallery.hint': 'Desliza para recorrer la sala.',
+    'gallery.of': 'de',
+    'gallery.open': 'Ver ficha',
+    'gallery.end': 'Fin de la sala',
+    'gallery.all': 'Ver todas las obras',
+    'gallery.home': 'Volver a la portada',
+    'gallery.next': 'Siguiente sala',
+
     'work.ask': 'Consultar esta obra',
     'work.prev': 'Anterior',
     'work.next': 'Siguiente',
@@ -68,6 +78,16 @@ export const ui = {
     'works.count': 'works',
     'works.otherView': 'Another view of',
     'works.medidas.consultar': 'Dimensions on request',
+
+    'gallery.enter': 'Walk through the room:',
+    'gallery.toGrid': 'View as grid',
+    'gallery.hint': 'Scroll to walk through the room.',
+    'gallery.of': 'of',
+    'gallery.open': 'View details',
+    'gallery.end': 'End of room:',
+    'gallery.all': 'See all works',
+    'gallery.home': 'Back to home',
+    'gallery.next': 'Next room',
 
     'work.ask': 'Ask about this work',
     'work.prev': 'Previous',

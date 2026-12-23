@@ -2,6 +2,8 @@
 // Transición «Láminas» entre páginas (View Transitions entre documentos).
 // La página saliente se corta en 12 franjas verticales que suben con retardo
 // escalonado y dejan ver la nueva, quieta debajo. Total: 700 ms.
+// Excepción: al abrir una ficha desde la galería o la cuadrícula, la foto pulsada viaja
+// hasta la de la ficha (html[data-vt-obra], ver scripts/obra-vt.ts).
 // Sin soporte del navegador: navegación normal. Con reduced-motion: fundido de 150 ms.
 ---
 
@@ -28,6 +30,24 @@
     z-index: 1;
   }
 
+  html[data-vt-obra] .ficha-foto img {
+    view-transition-name: obra-foto;
+  }
+
+  html[data-vt-obra]::view-transition-group(root),
+  html[data-vt-obra]::view-transition-group(obra-foto) {
+    animation-duration: 420ms;
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  html[data-vt-obra]::view-transition-group(obra-foto) {
+    z-index: 3;
+  }
+
+  html[data-vt-obra]::view-transition-old(root) {
+    animation: slat-vt-fade 260ms ease both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(root) {
       animation-duration: 150ms;
@@ -47,6 +67,12 @@
 
 <script is:inline>
   (() => {
+    const html = document.documentElement;
+    try {
+      if (sessionStorage.getItem('vt-obra') === location.pathname) html.dataset.vtObra = '';
+      sessionStorage.removeItem('vt-obra');
+    } catch {}
+
     const STRIPS = 12;
     const FRAMES = 24;
     const DURATION = 700;
@@ -91,6 +117,11 @@
     // Página entrante: anima la captura de la página anterior.
     window.addEventListener('pagereveal', (event) => {
       const vt = event.viewTransition;
+      if ('vtObra' in html.dataset) {
+        if (vt) vt.finished.finally(() => delete html.dataset.vtObra);
+        else delete html.dataset.vtObra;
+        return;
+      }
       if (!vt || reduce.matches) return;
       vt.ready
         .then(() => {

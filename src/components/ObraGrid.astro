@@ -90,8 +90,11 @@ const filtros = [
         for (const li of grid.children) li.hidden = serie !== 'todas' && li.dataset.serie !== serie;
         cuenta.textContent = `${boton.dataset.n} ${cuenta.dataset.unidad}`;
         document.body.dataset.fondoClave = serie;
-        // El cambio de idioma conserva el filtro
-        for (const a of document.querySelectorAll('[data-lang-switch]')) a.search = serie === 'todas' ? '' : `?serie=${serie}`;
+        // El cambio de idioma conserva el filtro y la vista
+        const q = new URLSearchParams(serie === 'todas' ? {} : { serie });
+        const vista = new URLSearchParams(location.search).get('vista');
+        if (vista) q.set('vista', vista);
+        for (const a of document.querySelectorAll('[data-lang-switch]')) a.search = q;
       },
     };
     window.__filtro.aplicar(window.__filtro.leer());
@@ -230,6 +233,7 @@ const filtros = [
 
 <script>
   import { setFondo } from '../scripts/fondo';
+  import { marcarObra } from '../scripts/obra-vt';
 
   const filtro = (window as any).__filtro as { leer(): string; aplicar(serie: string): void };
   const grupo = document.querySelector<HTMLElement>('[data-filtro]')!;
@@ -253,8 +257,15 @@ const filtros = [
     const url = new URL(location.href);
     if (serie === 'todas') url.searchParams.delete('serie');
     else url.searchParams.set('serie', serie);
+    // Quien filtra aquí ha elegido la cuadrícula: al volver de una ficha, sigue en ella
+    url.searchParams.set('vista', 'cuadricula');
     history.pushState(null, '', url);
     cambiar(serie);
   });
   window.addEventListener('popstate', () => cambiar(filtro.leer()));
+
+  grid.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.obra-link');
+    if (a && !(e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) marcarObra(a.querySelector('img')!, a.href);
+  });
 </script>

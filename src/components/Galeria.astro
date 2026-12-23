@@ -1,0 +1,335 @@
+---
+// Galería 3D: una sala que se recorre con el scroll. El lienzo es decorativo; lo que se lee
+// y se pulsa son las cartelas (enlaces reales a cada ficha, en orden). Solo se muestra si
+// scripts/galeria/vista decide «galeria»; sin JS o sin WebGL queda la cuadrícula.
+import { salas } from '../data/galeria';
+import { cajaDe } from '../lib/galeria';
+import { contarPorSerie, getObra, series, tituloReal, type Serie } from '../lib/obras';
+import { obraPath, routePath, seriePath, type Lang } from '../i18n/routes';
+import { useTranslations } from '../i18n/ui';
+import { largoVh } from '../scripts/galeria/rail';
+
+interface Props {
+  lang: Lang;
+  serie: Serie;
+}
+
+const { lang, serie } = Astro.props;
+const t = useTranslations(lang);
+const sala = salas.find((s) => s.serie === serie)!;
+const nombre = series[serie].nombre;
+const cuenta = (await contarPorSerie())[serie];
+const obras = await Promise.all(sala.obras.map(async (montaje) => ({ montaje, obra: await getObra(montaje.id), caja: await cajaDe(await getObra(montaje.id), montaje) })));
+const piezas = obras.map(({ montaje, caja }) => ({ id: montaje.id, modo: montaje.modo, caja }));
+const largo = largoVh({ obras: obras.length, paso: sala.paso });
+---
+
+<section
+  class="galeria"
+  style={`--largo:${largo}`}
+  aria-labelledby="sala-titulo"
+  data-galeria={serie}
+  data-paso={sala.paso}
+  data-piezas={JSON.stringify(piezas)}
+  data-sala
+  data-header-tone="dark"
+>
+  <div class="escena" data-escena>
+    <canvas class="lienzo" aria-hidden="true"></canvas>
+
+    <div class="barra wrap">
+      <p class="posicion tabular" data-posicion data-de={t('gallery.of')} data-sala-nombre={nombre}>{nombre}</p>
+      <button type="button" class="boton-vista font-display" data-ver="cuadricula">{t('gallery.toGrid')}</button>
+    </div>
+
+    {/* Visible desde el HTML: se lee mientras carga la sala */}
+    <div class="entrada velo wrap" data-entrada data-activa>
+      <h2 id="sala-titulo" class="font-display">{nombre}</h2>
+      <p>{cuenta} {t('works.count')}. {t('gallery.hint')}</p>
+    </div>
+
+    <ol class="cartelas" role="list">
+      {
+        obras.map(({ obra }, i) => {
+          const titulo = tituloReal(obra, lang);
+          const { numero, anio, tecnica, medidas } = obra.data;
+          const datos = [anio, tecnica, medidas?.trim()].filter(Boolean);
+          return (
+            <li class:list={['cartela velo', i % 2 ? 'a-la-izquierda' : 'a-la-derecha']} data-cartela={i}>
+              <a href={obraPath(obra.id, lang)}>
+                <span class="cartela-titulo font-display">{titulo || numero}</span>
+                {titulo && <span class="cartela-dato">{numero}</span>}
+                <span class="cartela-dato">{lang === 'es' ? `Serie ${nombre}` : `${nombre} series`}</span>
+                {datos.map((d) => <span class="cartela-dato">{d}</span>)}
+                <span class="cartela-ver font-display">{t('gallery.open')}</span>
+              </a>
+            </li>
+          );
+        })
+      }
+    </ol>
+
+    <div class="cierre" data-cierre>
+      <p class="cierre-titulo font-display">{t('gallery.end')} {nombre}</p>
+      <ul role="list">
+        {sala.siguiente && (
+          <li><a class="btn" href={seriePath(sala.siguiente, lang)}>{t('gallery.next')}: {series[sala.siguiente].nombre}</a></li>
+        )}
+        <li><a class:list={sala.siguiente ? 'link' : 'btn'} href={`${routePath('obras', lang)}?vista=cuadricula`} data-ver-todas>{t('gallery.all')}</a></li>
+        <li><a class="link" href={routePath('home', lang)}>{t('gallery.home')}</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .galeria {
+    display: none;
+    position: relative;
+    height: calc(100vh + var(--largo) * 1vh);
+    height: calc(100lvh + var(--largo) * 1vh);
+    background: theme('colors.noche');
+    color: theme('colors.pared');
+    --velo: var(--velo-noche);
+  }
+
+  :global(html[data-vista='galeria']) .galeria {
+    display: block;
+  }
+
+  .escena {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  .escena :global(:focus-visible) {
+    outline-color: theme('colors.agua');
+  }
+
+  .lienzo {
+    position: absolute;
+    z-index: -2; /* debajo de los velos (-1) */
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 600ms ease-out;
+  }
+
+  .escena[data-lista] .lienzo {
+    opacity: 1;
+  }
+
+  .escena[data-apunta] {
+    cursor: pointer;
+  }
+
+  .barra {
+    position: absolute;
+    inset: 4.5rem 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  /* Fondo sólido: las piezas encendidas pasan por detrás */
+  .posicion {
+    padding: 0.35rem 0.75rem;
+    margin-left: -0.75rem;
+    font-size: 1rem;
+    white-space: nowrap;
+    background: theme('colors.noche');
+  }
+
+  .boton-vista {
+    min-height: 2.75rem;
+    padding-inline: clamp(0.75rem, 3.5vw, 1rem);
+    white-space: nowrap;
+    font-weight: 550;
+    font-stretch: 108%;
+    background: theme('colors.pared');
+    color: theme('colors.grafito');
+  }
+
+  .boton-vista:active {
+    transform: scale(0.97);
+  }
+
+  /* Entrada, cartelas y cierre: solo se ve lo que toca; el resto sigue en el orden de Tab */
+  .entrada,
+  .cartela,
+  .cierre {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease-out;
+  }
+
+  .entrada {
+    inset: auto 0 clamp(2rem, 9vh, 6rem);
+  }
+
+  .entrada h2 {
+    font-size: clamp(3.25rem, 2rem + 6vw, 6rem);
+    font-stretch: 125%;
+    color: inherit;
+  }
+
+  .entrada p {
+    margin-top: 0.75rem;
+  }
+
+  .cartela {
+    left: 1rem;
+    right: 1rem;
+    bottom: clamp(1.25rem, 5vh, 3rem);
+  }
+
+  .cartela a {
+    display: grid;
+    justify-items: start;
+    width: fit-content;
+    padding: 0.5rem;
+    margin: -0.5rem;
+  }
+
+  .cartela-titulo {
+    font-size: clamp(2rem, 1.5rem + 2vw, 3.25rem);
+    font-weight: 650;
+    font-stretch: 118%;
+    line-height: 1.1;
+  }
+
+  .cartela-dato {
+    line-height: 1.5;
+  }
+
+  .cartela-ver {
+    margin-top: 0.6rem;
+    font-weight: 550;
+    font-stretch: 108%;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+  }
+
+  .cartela a:hover .cartela-ver {
+    text-decoration-thickness: 2px;
+  }
+
+  .cierre {
+    inset: 50% auto auto 50%;
+    width: min(17rem, 100% - 2rem);
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .cierre-titulo {
+    text-wrap: balance;
+    font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
+    font-weight: 650;
+    font-stretch: 114%;
+    line-height: 1.1;
+  }
+
+  .cierre ul {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .cierre .btn {
+    background: theme('colors.pared');
+    color: theme('colors.grafito');
+  }
+
+  .cierre .link {
+    color: inherit;
+    text-decoration-color: currentColor;
+    display: inline-block;
+    padding-block: 0.4rem;
+  }
+
+  /* .velo los haría relativos */
+  .entrada.velo,
+  .cartela.velo {
+    position: absolute;
+  }
+
+  .cartela.velo::before {
+    inset: -2.5rem -4rem;
+  }
+
+  .escena :global([data-activa]) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Al acercarse a una obra, su cartela se aparta */
+  .escena[data-acercando] .cartela {
+    opacity: 0;
+  }
+
+  .entrada[data-activa] {
+    pointer-events: none;
+  }
+
+  /* Móvil en horizontal: el cierre cabe entero bajo la cabecera */
+  @media (max-height: 480px) {
+    .cierre {
+      top: 60%;
+    }
+
+    .cierre-titulo {
+      font-size: 1.5rem;
+    }
+
+    .cierre ul {
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .barra {
+      inset-block-start: 5.75rem;
+    }
+  }
+
+  @media (min-aspect-ratio: 95/100) {
+    .cartela {
+      width: min(15rem, 36vw);
+      bottom: auto;
+      top: 58%;
+    }
+
+    /* La obra está a la izquierda: la cartela, a la derecha (y al revés) */
+    .cartela.a-la-derecha {
+      left: 61%;
+      right: auto;
+    }
+
+    .cartela.a-la-izquierda {
+      left: auto;
+      right: 61%;
+    }
+
+    .a-la-izquierda a {
+      margin-left: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lienzo,
+    .entrada,
+    .cartela,
+    .cierre {
+      transition: none;
+    }
+  }
+</style>

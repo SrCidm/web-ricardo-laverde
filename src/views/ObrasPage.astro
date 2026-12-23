@@ -1,8 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import ObraGrid from '../components/ObraGrid.astro';
+import Galeria from '../components/Galeria.astro';
+import { salas } from '../data/galeria';
 import { fondosObras } from '../data/fondos';
 import type { Lang } from '../i18n/routes';
+import { series } from '../lib/obras';
 import { useTranslations } from '../i18n/ui';
 
 interface Props {
@@ -11,6 +14,8 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useTranslations(lang);
+// Fase 1: una sola sala
+const [sala] = salas;
 
 const copy = {
   es: {
@@ -27,11 +32,66 @@ const copy = {
 ---
 
 <Layout title={copy.title} description={copy.description} lang={lang} page="obras" fondos={fondosObras}>
-  <section class="wrap pb-24 pt-28 md:pb-32 md:pt-40" aria-labelledby="page-title">
+  <h1 class="sr-only solo-galeria">{t('works.title')}</h1>
+  {/* Antes de pintar: ¿galería o cuadrícula? URL → preferencia guardada → capacidad */}
+  <script is:inline define:vars={{ con: salas.map((s) => s.serie) }}>
+    (() => {
+      const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      // Aquí solo lo barato: crear un contexto WebGL cuesta decenas de ms y bloquea el pintado.
+      // Si luego la sala no arranca, vista.ts vuelve a la cuadrícula
+      const quiza = 'WebGL2RenderingContext' in window;
+      document.documentElement.toggleAttribute('data-webgl', quiza);
+      const sobrado = () =>
+        !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        !(navigator.deviceMemory <= 4) &&
+        // Safari en iOS declara menos núcleos de los que tiene: ahí no sirve de criterio
+        (ios || !(navigator.hardwareConcurrency <= 4)) &&
+        quiza;
+      const decidir = () => {
+        const q = new URLSearchParams(location.search);
+        const pedida = q.get('vista');
+        if (pedida === 'cuadricula') return 'cuadricula';
+        if (pedida === 'galeria') return quiza ? 'galeria' : 'cuadricula';
+        if (!con.includes(q.get('serie'))) return 'cuadricula';
+        try {
+          if (localStorage.getItem('vista-obras') === 'cuadricula') return 'cuadricula';
+        } catch {}
+        return sobrado() ? 'galeria' : 'cuadricula';
+      };
+      window.__vista = { decidir };
+      document.documentElement.dataset.vista = decidir();
+    })();
+  </script>
+  <Galeria lang={lang} serie={sala.serie} />
+
+  <section class="vista-cuadricula wrap pb-24 pt-28 md:pb-32 md:pt-40" aria-labelledby="page-title">
     <header class="velo mb-8 md:mb-10">
       <h1 id="page-title" class="page-title">{t('works.title')}</h1>
       <p class="lede mt-4">{t('works.subtitle')}</p>
+      <button type="button" class="btn mt-6" data-ver="galeria">{t('gallery.enter')} {series[sala.serie].nombre}</button>
     </header>
     <ObraGrid lang={lang} eager={3} />
   </section>
 </Layout>
+
+<style>
+  .solo-galeria,
+  :global(html[data-vista='galeria']) .vista-cuadricula {
+    display: none;
+  }
+
+  :global(html:not([data-webgl])) [data-ver='galeria'] {
+    display: none;
+  }
+
+  :global(html[data-vista='galeria']) .solo-galeria {
+    display: block;
+  }
+</style>
+
+<script>
+  import { afterPaint } from '../scripts/after-paint';
+  import { initVista } from '../scripts/galeria/vista';
+
+  afterPaint(initVista);
+</script>
