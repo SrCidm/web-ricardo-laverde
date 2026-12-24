@@ -35,10 +35,7 @@ export const ui = {
     'gallery.hint': 'Desliza para recorrer la sala.',
     'gallery.of': 'de',
     'gallery.open': 'Ver ficha',
-    'gallery.end': 'Fin de la sala',
     'gallery.all': 'Ver todas las obras',
-    'gallery.home': 'Volver a la portada',
-    'gallery.next': 'Siguiente sala',
 
     'work.ask': 'Consultar esta obra',
     'work.prev': 'Anterior',
@@ -84,10 +81,7 @@ export const ui = {
     'gallery.hint': 'Scroll to walk through the room.',
     'gallery.of': 'of',
     'gallery.open': 'View details',
-    'gallery.end': 'End of room:',
     'gallery.all': 'See all works',
-    'gallery.home': 'Back to home',
-    'gallery.next': 'Next room',
 
     'work.ask': 'Ask about this work',
     'work.prev': 'Previous',

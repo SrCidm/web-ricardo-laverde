@@ -1,24 +1,34 @@
 // Galería: une scroll, cámara, cartelas, teclado y puntero. Solo dibuja si algo cambia.
 import { initMotion, motionEnabled } from '../motion';
 import { navegarConObra } from '../obra-vt';
-import { crearEscena, type Pieza } from './escena';
+import { crearEscena, crearRenderer, type Pieza } from './escena';
+import type { Joya } from './sala-clara';
+import { easeInOut } from '../motion';
 import { largoVh, lugar, suave, vhDe } from './rail';
 import { crearTexturas } from './texturas';
 
 const CABEZA = [(8 * Math.PI) / 180, (3 * Math.PI) / 180] as const;
 const ACERCAR_MS = 450;
+const CRUCE_MS = 700;
 const params = new URLSearchParams(location.search);
+
+/** Deja pintar y atender a quien usa la página entre dos trabajos largos. */
+export const respiro = () => new Promise<void>((ok) => setTimeout(ok, 0));
 
 export interface Galeria {
   abrir(): void;
   cerrar(): void;
 }
 
-/** @param aCuadricula se llama si el dispositivo no puede con la sala. */
-export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Galeria {
+/**
+ * @param aCuadricula se llama si el dispositivo no puede con la sala.
+ * @param aTodas      se llama al pasar por la puerta, con lo que tarda la cámara en cruzarla (ms).
+ */
+export async function crearGaleria(seccion: HTMLElement, aCuadricula: () => void, aTodas: (ms: number) => void): Promise<Galeria> {
   const escenario = seccion.querySelector<HTMLElement>('[data-escena]')!;
   const canvas = seccion.querySelector('canvas')!;
   const piezas = JSON.parse(seccion.dataset.piezas!) as Pieza[];
+  const joyas = JSON.parse(seccion.dataset.joyas!) as Joya[];
   const n = piezas.length;
   const tramo = { obras: n, paso: Number(seccion.dataset.paso) };
   const cartelas = Array.from(seccion.querySelectorAll<HTMLElement>('[data-cartela]'));
@@ -27,8 +37,13 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
   const cierre = seccion.querySelector<HTMLElement>('[data-cierre]')!;
   const posicion = seccion.querySelector<HTMLElement>('[data-posicion]')!;
 
-  const escena = crearEscena(canvas, piezas);
-  const texturas = crearTexturas(piezas.map((p) => p.id), escena.renderer, (i, par) => {
+  // Por partes: entre una y otra, el navegador atiende a quien usa la página
+  const renderer = crearRenderer(canvas);
+  await respiro();
+  const escena = crearEscena(renderer, escenario.clientWidth / escenario.clientHeight || 1, piezas, joyas);
+  await respiro();
+  const encargos = [...piezas.map(({ id }, i) => ({ id, lugar: i })), ...joyas.map(({ id }) => ({ id, lugar: n, joya: true }))];
+  const texturas = crearTexturas(encargos, escena.renderer, (i, par) => {
     escena.poner(i, par);
     pedir();
   });
@@ -36,6 +51,7 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
   const raton = motionEnabled() && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   let abierta = false;
+  let compilada = false;
   let raf = 0;
   let antes = 0;
   let u = -1;
@@ -44,6 +60,9 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
   const cabeza: [number, number] = [0, 0];
   const quiere: [number, number] = [0, 0];
   let acercando: { i: number; t0: number } | null = null;
+  let cruzando = 0; // cuándo empezó a cruzar la puerta
+  let fijo = -1; // ?debug-hero: detiene el cruce en un punto
+  const enPared = matchMedia('(min-aspect-ratio: 5/4)');
 
   // ——— Calidad: si no llega a los fotogramas, baja la resolución ———
   const niveles = matchMedia('(pointer: coarse)').matches ? [1.25, 1, 0.75] : [1.5, 1.25, 1, 0.75];
@@ -94,6 +113,8 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
     u = lugar(p * largoVh(tramo), tramo);
     texturas.cerca(u);
 
+    if (u > n - 1) adelantar();
+
     const cerca = Math.min(n - 1, Math.max(0, Math.round(u)));
     if (forzada >= 0 && Math.abs(u - forzada) < 0.2) forzada = -1;
     const cual = forzada >= 0 ? forzada : cerca;
@@ -112,17 +133,23 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
       if (Math.abs(quiere[e] - cabeza[e]) > 0.0004) viva = true;
     }
     const a = acercando ? suave((ahora - acercando.t0) / ACERCAR_MS) : 0;
-    escena.dibujar(u, cabeza, a, acercando?.i ?? 0);
+    const c = fijo >= 0 ? fijo : cruzando ? easeInOut(Math.min(1, (ahora - cruzando) / CRUCE_MS)) : 0;
+    escena.dibujar(u, cabeza, a, acercando?.i ?? 0, c);
+    if (mostrado === cierre && enPared.matches) {
+      const [x, y] = escena.pared();
+      cierre.style.setProperty('--x', `${(x * escenario.clientWidth).toFixed(1)}px`);
+      cierre.style.setProperty('--y', `${(y * escenario.clientHeight).toFixed(1)}px`);
+    }
     pinturas++;
     if (dt) medir(dt);
-    if (viva || (acercando && a < 1) || ahora < hasta) pedir();
+    if (viva || (acercando && a < 1) || cruzando || ahora < hasta) pedir();
     antes = raf ? ahora : 0; // solo cuentan los fotogramas seguidos
     if (panel) pintarPanel(dt);
   }
   let pinturas = 0;
   let hasta = 0; // durante el scroll se pinta seguido: así los tiempos entre fotogramas son fiables
   function pedir() {
-    if (raf || !abierta) return;
+    if (raf || !abierta || !compilada) return;
     raf = requestAnimationFrame(cuadro);
   }
 
@@ -154,11 +181,32 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
       });
     }, ACERCAR_MS + 20);
   }
+  /** Cerca de la puerta se piden ya las primeras fotos de la cuadrícula que hay al otro lado. */
+  let adelantadas = false;
+  function adelantar() {
+    if (adelantadas) return;
+    adelantadas = true;
+    for (const img of Array.from(document.querySelectorAll<HTMLImageElement>('[data-grid] img')).slice(0, 6)) img.loading = 'eager';
+  }
+
+  /** Por la puerta: la cámara cruza y la página pasa a todas las obras. */
+  function cruzar() {
+    if (cruzando || acercando) return;
+    if (!motionEnabled()) return aTodas(0);
+    lenis?.stop();
+    quiere[0] = quiere[1] = 0;
+    cruzando = performance.now();
+    escenario.setAttribute('data-cruzando', '');
+    pedir();
+    aTodas(CRUCE_MS);
+  }
   /** Al volver con «atrás» la página puede seguir viva, con la cámara acercada. */
   function reponer() {
     seccion.querySelectorAll('[data-viaje]').forEach((e) => e.remove());
     acercando = null;
+    cruzando = 0;
     escenario.removeAttribute('data-acercando');
+    escenario.removeAttribute('data-cruzando');
     lenis?.start();
     pedir();
   }
@@ -177,7 +225,12 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
       pedir();
     });
   });
-  cierre.addEventListener('focusin', () => u < n - 0.5 && ir(n));
+  cierre.addEventListener('focus', () => u < n - 0.5 && ir(n));
+  cierre.addEventListener('click', (e) => {
+    if (conTecla(e)) return;
+    e.preventDefault();
+    cruzar();
+  });
   // Con la rueda o el dedo manda quien se mueve, no el foco
   for (const ev of ['wheel', 'touchmove'] as const) window.addEventListener(ev, () => (forzada = -1), { passive: true });
 
@@ -187,11 +240,12 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
   };
   canvas.addEventListener('click', (e) => {
     const i = escena.apuntar(...enLienzo(e));
-    if (i >= 0) entrar(i);
+    if (i === n) cruzar();
+    else if (i >= 0) entrar(i);
   });
   if (raton) {
     escenario.addEventListener('pointermove', (e) => {
-      if (acercando) return;
+      if (acercando || cruzando) return;
       const [x, y] = enLienzo(e);
       quiere[0] = -(x * 2 - 1) * CABEZA[0];
       quiere[1] = -(y * 2 - 1) * CABEZA[1];
@@ -239,7 +293,7 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
   }
   if (params.has('fps') || params.has('debug-hero'))
     Object.defineProperty(window, '__galeria', {
-      get: () => ({ u, nivel, pinturas, abierta, obras: texturas.cuantas(), dibujos: escena.renderer.info.render.calls, memoria: { ...escena.renderer.info.memory }, y: Array.from({ length: n + 1 }, (_, i) => yDe(i)) }),
+      get: () => ({ u, nivel, pinturas, abierta, obras: texturas.cuantas(), dibujos: escena.renderer.info.render.calls, memoria: { ...escena.renderer.info.memory }, y: Array.from({ length: n + 1 }, (_, i) => yDe(i)), cruce: (v: number) => (escenario.toggleAttribute('data-cruzando', v > 0), (fijo = v), pedir()) }),
     });
 
   return {
@@ -247,8 +301,12 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
       if (abierta) return;
       abierta = true;
       tamano();
-      // El navegador compila los sombreadores antes de enseñar la sala
-      requestAnimationFrame(() => requestAnimationFrame(() => escenario.setAttribute('data-lista', '')));
+      escena.compilar().then(() => {
+        compilada = true;
+        if (!abierta) return;
+        pedir();
+        requestAnimationFrame(() => requestAnimationFrame(() => escenario.setAttribute('data-lista', '')));
+      });
     },
     cerrar() {
       abierta = false;
@@ -256,6 +314,7 @@ export function crearGaleria(seccion: HTMLElement, aCuadricula: () => void): Gal
       raf = 0;
       texturas.vaciar();
       escenario.removeAttribute('data-lista');
+      reponer();
     },
   };
 }

@@ -2,14 +2,22 @@
 import { LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture, type WebGLRenderer } from 'three';
 
 const MAX = 8;
-const EN_VUELO = 3;
+const EN_VUELO = 2; // subirlas de golpe daría tirones
+const PUERTA = 4.2; // a cuántas obras de la puerta se empiezan a pedir las joyas
 
 export interface Par {
   foto: Texture;
-  reflejo: Texture;
+  reflejo: Texture | null;
+}
+export interface Encargo {
+  id: string;
+  /** Lugar del pasillo en el que hace falta. */
+  lugar: number;
+  /** Las joyas de la sala siguiente no llevan reflejo y solo se piden al llegar a la puerta. */
+  joya?: boolean;
 }
 
-export function crearTexturas(ids: string[], renderer: WebGLRenderer, listo: (i: number, par: Par | null) => void) {
+export function crearTexturas(lista: Encargo[], renderer: WebGLRenderer, listo: (i: number, par: Par | null) => void) {
   const cargadas = new Map<number, Par>();
   const pidiendo = new Map<number, AbortController>();
   const fallos = new Map<number, number>();
@@ -37,12 +45,13 @@ export function crearTexturas(ids: string[], renderer: WebGLRenderer, listo: (i:
     const ctl = new AbortController();
     pidiendo.set(i, ctl);
     try {
-      const [foto, reflejo] = await Promise.all([una(`/galeria/${ids[i]}.webp`, ctl.signal, true), una(`/galeria/${ids[i]}-reflejo.webp`, ctl.signal, false)]);
-      if (ctl.signal.aborted) [foto, reflejo].forEach(soltar);
+      const { id, joya } = lista[i];
+      const [foto, reflejo] = await Promise.all([una(`/galeria/${id}.webp`, ctl.signal, true), joya ? null : una(`/galeria/${id}-reflejo.webp`, ctl.signal, false)]);
+      if (ctl.signal.aborted) [foto, reflejo].forEach((t) => t && soltar(t));
       else {
         // Subida a la GPU aquí, no en mitad del fotograma en que se ve por primera vez
         renderer.initTexture(foto);
-        renderer.initTexture(reflejo);
+        if (reflejo) renderer.initTexture(reflejo);
         const par = { foto, reflejo };
         cargadas.set(i, par);
         listo(i, par);
@@ -66,21 +75,22 @@ export function crearTexturas(ids: string[], renderer: WebGLRenderer, listo: (i:
     cargadas.delete(i);
     listo(i, null);
     soltar(par.foto);
-    soltar(par.reflejo);
+    if (par.reflejo) soltar(par.reflejo);
   }
 
   return {
     /** Prioridad: la obra más cercana y las que vienen; luego las que quedan atrás. */
     cerca(u: number) {
-      const lista = ids
-        .map((_, i) => [i, i >= u - 0.6 ? Math.abs(i - u) : (u - i) * 2.5] as const)
+      const ahora = lista
+        .map(({ lugar, joya }, i) => [i, joya && lugar - u > PUERTA ? Infinity : lugar >= u - 0.6 ? Math.abs(lugar - u) : (u - lugar) * 2.5] as const)
+        .filter(([, d]) => d < Infinity)
         .sort((a, b) => a[1] - b[1])
         .slice(0, MAX)
         .map(([i]) => i);
-      if (lista.join() === quiero.join()) return;
-      quiero = lista;
-      for (const i of [...cargadas.keys()]) if (!lista.includes(i)) quitar(i);
-      for (const [i, ctl] of [...pidiendo]) if (!lista.includes(i)) (ctl.abort(), pidiendo.delete(i));
+      if (ahora.join() === quiero.join()) return;
+      quiero = ahora;
+      for (const i of [...cargadas.keys()]) if (!ahora.includes(i)) quitar(i);
+      for (const [i, ctl] of [...pidiendo]) if (!ahora.includes(i)) (ctl.abort(), pidiendo.delete(i));
       seguir();
     },
     vaciar() {

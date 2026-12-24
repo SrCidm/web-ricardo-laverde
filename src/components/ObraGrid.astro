@@ -9,11 +9,9 @@ import { useTranslations } from '../i18n/ui';
 
 interface Props {
   lang: Lang;
-  /** Cuántas imágenes iniciales se cargan sin lazy-loading. */
-  eager?: number;
 }
 
-const { lang, eager = 3 } = Astro.props;
+const { lang } = Astro.props;
 const t = useTranslations(lang);
 const obras = await getObras();
 const cuenta = await contarPorSerie();
@@ -37,7 +35,7 @@ const filtros = [
 
 <ul class="obras-grid" role="list" data-grid>
   {
-    obras.map((obra, index) => (
+    obras.map((obra) => (
       <li class="obra" data-serie={obra.data.serie}>
         <a href={obraPath(obra.id, lang)} class="obra-link">
           <span class="obra-foto">
@@ -45,7 +43,6 @@ const filtros = [
               src={obra.data.imagenes[0]}
               alt={obraAlt(obra, lang)}
               sizes="(min-width: 1280px) 23vw, (min-width: 1024px) 30vw, (min-width: 640px) 46vw, 92vw"
-              loading={index < eager ? 'eager' : 'lazy'}
             />
           </span>
           <span class="obra-caption">
@@ -98,6 +95,9 @@ const filtros = [
       },
     };
     window.__filtro.aplicar(window.__filtro.leer());
+    // Las primeras fotos no esperan, salvo con la galería delante: ahí no se verían
+    if (document.documentElement.dataset.vista !== 'galeria')
+      for (const img of [...grid.querySelectorAll('li:not([hidden]) img')].slice(0, 3)) img.loading = 'eager';
   })();
 </script>
 

@@ -45,6 +45,8 @@ export interface Plano {
   /** Desplazamiento de la obra en pantalla (en semianchos y semialtos). */
   aparteX: number;
   aparteY: number;
+  /** Hueco de la puerta del final, distancia a la que se detiene la cámara y cabeceo allí. */
+  puerta: { ancho: number; alto: number; final: number; cabeceo: number };
 }
 export const ALTO_OJOS = 1.6;
 export const FOTO = [2.2, 1.65] as const;
@@ -57,17 +59,22 @@ export function plano(aspecto: number): Plano {
     const obraX = 1.6;
     const lejos = Math.max(3.4, FOTO[0] / (0.94 * 2 * Math.tan((fov * Math.PI) / 360) * aspecto));
     const frente = Math.sqrt(lejos ** 2 - obraX ** 2);
-    return { fov, frente, entre: frente * 1.12, obraX, camaraX: 0, aparteX: 0, aparteY: 0.17 };
+    // Puerta más estrecha: así se ven las jambas también en vertical
+    const puerta = { ancho: 1.6, alto: 2.5, final: Math.max(3.2, 1.6 / (0.9 * 2 * Math.tan((fov * Math.PI) / 360) * aspecto)), cabeceo: -0.07 };
+    return { fov, frente, entre: frente * 1.12, obraX, camaraX: 0, aparteX: 0, aparteY: 0.17, puerta };
   }
   const fov = 42;
   // La foto ocupa la mitad del ancho, sin pasar del 62 % del alto
   const tan = Math.tan((fov * Math.PI) / 360);
   const frente = Math.max(FOTO[0] / (0.5 * 2 * tan * aspecto), FOTO[1] / (0.62 * 2 * tan));
-  return { fov, frente, entre: Math.max(4.8, frente * 1.22), obraX: 1.9, camaraX: -0.3, aparteX: 0.4, aparteY: 0.02 };
+  const puerta = { ancho: 2.1, alto: 2.35, final: Math.max(3.7, 2.1 / (0.52 * 2 * tan * aspecto)), cabeceo: -0.07 };
+  return { fov, frente, entre: Math.max(4.8, frente * 1.22), obraX: 1.9, camaraX: -0.3, aparteX: 0.4, aparteY: 0.02, puerta };
 }
 
 export const lado = (i: number): 1 | -1 => (i % 2 ? 1 : -1);
 export const zDe = (i: number, p: Plano): number => -i * p.entre;
+/** Cara de la pared del fondo: a `final` metros de donde acaba el recorrido. */
+export const zPuerta = (n: number, p: Plano): number => zDe(n, p) + p.frente - p.puerta.final;
 
 export interface Mirada {
   x: number;
@@ -96,6 +103,8 @@ export function camara(u: number, n: number, p: Plano, aspecto: number, altura: 
     giro -= peso * (Math.atan2(dx, dz) - s * Math.atan(p.aparteX * tanV * aspecto));
     cabeceo += peso * (Math.atan2(altura(i) - ALTO_OJOS, Math.hypot(dx, dz)) - Math.atan(p.aparteY * tanV));
   }
+  // Al llegar a la puerta baja un poco la vista: se ven el dintel y el umbral
+  cabeceo += p.puerta.cabeceo * suave((u - n + 0.8) / 0.8);
   return { x, z, giro, cabeceo };
 }
 

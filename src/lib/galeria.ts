@@ -1,5 +1,6 @@
 // Texturas de la galería 3D, generadas en build a partir de las fotos. La pieza no se toca:
 // solo niveles (el gris del fondo baja a negro) y el borde de la foto disuelto.
+import path from 'node:path';
 import sharp from 'sharp';
 import type { Montaje } from '../data/galeria';
 import { archivoDe } from './fondo';
@@ -40,7 +41,15 @@ function pixeles(obra: Obra, m: Montaje): Promise<Buffer> {
 }
 const imagen = (px: Buffer) => sharp(px, { raw: { width: W, height: H, channels: 3 } });
 
-export const textura = async (obra: Obra, m: Montaje) => imagen(await pixeles(obra, m)).webp({ quality: 86, effort: 5 }).toBuffer();
+/** Recorte de una joya: la foto con transparencia (rembg), sin tocar el color de la pieza. */
+const recorteDe = (obra: Obra) => path.resolve('src/assets/recortes', `${obra.id}.webp`);
+export async function proporcionDe(obra: Obra): Promise<number> {
+  const { width, height } = await sharp(recorteDe(obra)).metadata();
+  return Math.round((height! / width!) * 1000) / 1000;
+}
+
+export const textura = async (obra: Obra, m: Montaje) =>
+  m.modo === 'vitrina' ? sharp(recorteDe(obra)).resize({ width: 512 }).webp({ quality: 88, alphaQuality: 95, effort: 5 }).toBuffer() : imagen(await pixeles(obra, m)).webp({ quality: 86, effort: 5 }).toBuffer();
 
 /** Reflejo en el suelo: la misma imagen, desenfocada y apagándose hacia arriba. */
 export async function reflejo(obra: Obra, m: Montaje): Promise<Buffer> {

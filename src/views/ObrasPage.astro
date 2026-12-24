@@ -14,8 +14,9 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useTranslations(lang);
-// Fase 1: una sola sala
-const [sala] = salas;
+// La galería abre en la primera sala que se puede recorrer
+const recorribles = salas.filter((s) => s.recorrible);
+const [sala] = recorribles;
 
 const copy = {
   es: {
@@ -34,7 +35,7 @@ const copy = {
 <Layout title={copy.title} description={copy.description} lang={lang} page="obras" fondos={fondosObras}>
   <h1 class="sr-only solo-galeria">{t('works.title')}</h1>
   {/* Antes de pintar: ¿galería o cuadrícula? URL → preferencia guardada → capacidad */}
-  <script is:inline define:vars={{ con: salas.map((s) => s.serie) }}>
+  <script is:inline define:vars={{ con: recorribles.map((s) => s.serie) }}>
     (() => {
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       // Aquí solo lo barato: crear un contexto WebGL cuesta decenas de ms y bloquea el pintado.
@@ -52,7 +53,8 @@ const copy = {
         const pedida = q.get('vista');
         if (pedida === 'cuadricula') return 'cuadricula';
         if (pedida === 'galeria') return quiza ? 'galeria' : 'cuadricula';
-        if (!con.includes(q.get('serie'))) return 'cuadricula';
+        // Una serie que aún no tiene sala se ve en la cuadrícula, filtrada
+        if (q.get('serie') && !con.includes(q.get('serie'))) return 'cuadricula';
         try {
           if (localStorage.getItem('vista-obras') === 'cuadricula') return 'cuadricula';
         } catch {}
@@ -64,20 +66,37 @@ const copy = {
   </script>
   <Galeria lang={lang} serie={sala.serie} />
 
-  <section class="vista-cuadricula wrap pb-24 pt-28 md:pb-32 md:pt-40" aria-labelledby="page-title">
+  <section data-cuadricula class="vista-cuadricula wrap pb-24 pt-28 md:pb-32 md:pt-40" aria-labelledby="page-title">
     <header class="velo mb-8 md:mb-10">
-      <h1 id="page-title" class="page-title">{t('works.title')}</h1>
+      <h1 id="page-title" class="page-title" tabindex="-1">{t('works.title')}</h1>
       <p class="lede mt-4">{t('works.subtitle')}</p>
       <button type="button" class="btn mt-6" data-ver="galeria">{t('gallery.enter')} {series[sala.serie].nombre}</button>
     </header>
-    <ObraGrid lang={lang} eager={3} />
+    <ObraGrid lang={lang} />
   </section>
+  {/* Con la galería delante, la cuadrícula ni se ve, ni se anuncia, ni se enfoca (vista.ts lo quita) */}
+  <script is:inline>
+    document.querySelector('[data-cuadricula]').inert = document.documentElement.dataset.vista === 'galeria';
+  </script>
 </Layout>
 
 <style>
   .solo-galeria,
   :global(html[data-vista='galeria']) .vista-cuadricula {
     display: none;
+  }
+
+  /* Fundido a Pared al cruzar la puerta: por encima de todo, también de la cabecera */
+  :global(.telon) {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    background: theme('colors.pared');
+    pointer-events: none;
+  }
+
+  .page-title:focus {
+    outline: none;
   }
 
   :global(html:not([data-webgl])) [data-ver='galeria'] {

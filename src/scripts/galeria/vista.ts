@@ -10,29 +10,30 @@ interface Decidir {
 const html = document.documentElement;
 const vista = (window as any).__vista as Decidir;
 const seccion = document.querySelector<HTMLElement>('[data-galeria]')!;
+const cuadricula = document.querySelector<HTMLElement>('[data-cuadricula]')!;
+const FUNDIDO_MS = 260;
 let galeria: Promise<Galeria> | null = null;
 
 const url = (v: Vista) => {
   const u = new URL(location.href);
-  if (v === 'galeria') u.searchParams.set('serie', seccion.dataset.galeria!);
+  // Sin serie, /obras es la primera sala; con la de otra, hay que decir cuál se recorre
+  if (v === 'galeria' && u.searchParams.has('serie')) u.searchParams.set('serie', seccion.dataset.galeria!);
   u.searchParams.set('vista', v);
   return u;
 };
 
-/** Deja pintar y atender a quien usa la página entre dos trabajos largos. */
-const respiro = () => new Promise<void>((ok) => setTimeout(ok, 0));
-
 async function poner(v: Vista): Promise<void> {
   html.dataset.vista = v;
+  // Detrás de la galería, la cuadrícula ni se ve, ni se anuncia, ni se enfoca
+  cuadricula.inert = v === 'galeria';
   window.dispatchEvent(new Event('scroll')); // la cabecera recalcula su tono
   if (v === 'cuadricula') return void galeria?.then((g) => g.cerrar());
   try {
     galeria ??= import('./index').then(async (m) => {
-      await respiro();
-      return m.crearGaleria(seccion, rendirse);
+      await m.respiro();
+      return m.crearGaleria(seccion, rendirse, aTodas);
     });
     const g = await galeria;
-    await respiro();
     if (html.dataset.vista === 'galeria') g.abrir();
   } catch (e) {
     console.warn('Galería no disponible:', e);
@@ -46,6 +47,30 @@ function rendirse(): void {
   history.replaceState(null, '', url('cuadricula'));
   html.removeAttribute('data-webgl'); // y sin el botón que la ofrece
   poner('cuadricula').then(() => window.scrollTo(0, 0));
+}
+
+/**
+ * Por la puerta del final: todas las obras, en la misma página (sin recarga ni franjas). No se
+ * guarda como preferencia: la próxima visita vuelve a abrir la galería.
+ */
+async function aTodas(ms: number): Promise<void> {
+  const telon = document.createElement('div');
+  telon.className = 'telon';
+  const fundir = (opacity: number[], opciones: KeyframeAnimationOptions) => telon.animate({ opacity }, { fill: 'both', easing: 'ease-out', ...opciones }).finished;
+  if (ms) {
+    document.body.append(telon);
+    await fundir([0, 1], { delay: ms - FUNDIDO_MS, duration: FUNDIDO_MS });
+  }
+  history.replaceState(null, '', url('galeria'));
+  const u = new URL(location.pathname, location.href);
+  u.searchParams.set('vista', 'cuadricula');
+  history.pushState(null, '', u);
+  poner('cuadricula');
+  window.scrollTo(0, 0);
+  window.dispatchEvent(new PopStateEvent('popstate')); // quita el filtro
+  cuadricula.querySelector<HTMLElement>('h1')!.focus({ preventScroll: true });
+  if (ms) await fundir([1, 0], { duration: 220 });
+  telon.remove();
 }
 
 export function initVista(): void {

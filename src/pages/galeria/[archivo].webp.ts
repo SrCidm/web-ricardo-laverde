@@ -9,8 +9,10 @@ export async function getStaticPaths() {
   const rutas = await Promise.all(
     montajes.map(async (montaje) => {
       const props = { obra: await getObra(montaje.id), montaje };
+      const foto = { params: { archivo: montaje.id }, props: { ...props, es: 'textura' } };
+      if (montaje.modo === 'vitrina') return [foto]; // sobre un suelo claro no hay reflejo
       return [
-        { params: { archivo: montaje.id }, props: { ...props, es: 'textura' } },
+        foto,
         { params: { archivo: `${montaje.id}-reflejo` }, props: { ...props, es: 'reflejo' } },
       ];
     }),

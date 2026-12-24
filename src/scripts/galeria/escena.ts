@@ -3,7 +3,6 @@
 import {
   AdditiveBlending,
   BoxGeometry,
-  BufferAttribute,
   type BufferGeometry,
   CanvasTexture,
   Color,
@@ -24,7 +23,9 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ALTO_OJOS, camara, encendido, FOTO, lado, plano, suave, zDe, type Plano } from './rail';
+import { ALTO_SALA, PARED_X, pintar, planoFoto } from './geometria';
+import { ALTO_OJOS, camara, encendido, FOTO, lado, plano, suave, zDe, zPuerta, type Plano } from './rail';
+import { crearSalaClara, type Joya, type Sitio } from './sala-clara';
 import type { Par } from './texturas';
 
 export interface Pieza {
@@ -35,40 +36,27 @@ export interface Pieza {
 }
 
 const NOCHE = 0x05070f;
-const PARED_X = 3.7;
-const ALTO_SALA = 4;
 const CENTRO_Y = 1.68;
 const HALO = 1.4; // tamaño del halo respecto a la pieza
 const APAGADA = 0.14;
+const MURO = 0.35; // grosor de la pared del fondo
+/** Vitrinas que se ven por el hueco sin taparse: x (para una puerta de 2,1 m) y fondo. */
+const SITIOS: Sitio[] = [
+  [-1.05, 2],
+  [1.15, 3],
+  [-0.45, 4.6],
+  [0.55, 6],
+];
 const [FW, FH] = FOTO;
 
 const color = (hex: number) => new Color(hex);
-
-/** Vuelca un color por vértice: la luz «horneada» en la geometría. */
-function pintar<G extends BufferGeometry>(geo: G, f: (x: number, y: number, z: number, n: Vector3) => Color): G {
-  const p = geo.attributes.position;
-  const n = geo.attributes.normal;
-  const out = new Float32Array(p.count * 3);
-  const v = new Vector3();
-  for (let i = 0; i < p.count; i++) f(p.getX(i), p.getY(i), p.getZ(i), v.fromBufferAttribute(n, i)).toArray(out, i * 3);
-  geo.setAttribute('color', new BufferAttribute(out, 3));
-  return geo;
-}
-
-/** Plano con la imagen del derecho (las texturas llegan sin voltear). */
-function planoFoto(w: number, h: number) {
-  const g = new PlaneGeometry(w, h);
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
-  return g;
-}
 
 /**
  * Degradado radial azul con el borde a cero. Con `hueco` el centro se atenúa: el halo rodea
  * la pieza y no la quema (la fusión es aditiva y se sumaría a su propia luz).
  */
 function texturaHalo(hueco: number): CanvasTexture {
-  const N = 256;
+  const N = 128; // de sobra para un degradado: se ve siempre ampliado y filtrado
   const c = document.createElement('canvas');
   c.width = c.height = N;
   const ctx = c.getContext('2d')!;
@@ -101,8 +89,38 @@ function texturaSombra(): CanvasTexture {
   return new CanvasTexture(c);
 }
 
-export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+/** Luz que sale por la puerta: con la forma del hueco, más ancha y difusa cuanto más lejos. */
+function texturaDerrame(): CanvasTexture {
+  const W = 96;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    const t = (y + 0.5) / H; // 0 en el umbral
+    const medio = 0.25 * (1 + 0.55 * t); // el hueco ocupa la mitad del plano
+    const borde = 0.012 + 0.17 * t;
+    const k = (1 - t) ** 1.7 * suave((1 - t) / 0.35);
+    for (let x = 0; x < W; x++) {
+      const d = Math.abs((x + 0.5) / W - 0.5);
+      const v = k * suave((medio + borde - d) / (2 * borde)) + (Math.random() - 0.5) / 255;
+      img.data.set([255 * v, 224 * v, 180 * v, 255], (y * W + x) * 4);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** Aparte de la escena: crear el contexto ya es, por sí solo, un trabajo largo en un móvil. */
+export const crearRenderer = (canvas: HTMLCanvasElement): WebGLRenderer =>
+  new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+
+/** @param aspecto proporción del lienzo: la sala se construye ya a su medida. */
+export function crearEscena(renderer: WebGLRenderer, aspecto: number, piezas: Pieza[], joyas: Joya[]) {
   const n = piezas.length;
   const scene = new Scene();
   scene.background = color(NOCHE);
@@ -110,12 +128,13 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
   const cam = new PerspectiveCamera(42, 1, 0.1, 60);
   cam.rotation.order = 'YXZ';
   cam.position.y = ALTO_OJOS;
-  let p: Plano = plano(1.6);
+  let p: Plano = plano(aspecto);
 
   const halo = texturaHalo(0.72);
   const luz = texturaHalo(0);
   // Sin ella, los filos de la pared se verían a través de la pieza y le pintarían rayas
-  const matSombra = new MeshBasicMaterial({ map: texturaSombra(), color: NOCHE, transparent: true, depthWrite: false, fog: false });
+  const mancha = texturaSombra();
+  const matSombra = new MeshBasicMaterial({ map: mancha, color: NOCHE, transparent: true, depthWrite: false, fog: false });
   const aditivo = (map: CanvasTexture | null = null) =>
     new MeshBasicMaterial({ map, color: 0, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, dithering: true });
 
@@ -133,7 +152,7 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
       (c as InstancedMesh).dispose?.();
     });
     const inicio = p.frente + p.entre + 3;
-    const fin = zDe(n, p) - 1.5;
+    const fin = zPuerta(n, p);
     const largo = inicio - fin;
     const centro = (inicio + fin) / 2;
     const suelo = new Mesh(
@@ -172,29 +191,54 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
       }
     sala.add(paredes);
 
-    // Final del pasillo: un marco de luz. En la Fase 2 será el paso a la sala siguiente
-    const w = 2.1;
-    const h = 2.9;
-    const g = 0.035;
-    const marco = mergeGeometries([
-      new BoxGeometry(g, h, g).translate(-w / 2, h / 2, 0),
-      new BoxGeometry(g, h, g).translate(w / 2, h / 2, 0),
-      new BoxGeometry(w + g, g, g).translate(0, h, 0),
-    ]);
-    const puerta = new Mesh(pintar(marco, () => color(0xa9c4ff)), opaco);
-    puerta.position.z = fin + 0.3;
-    sala.add(puerta);
-    haloPuerta.position.set(0, 1.5, fin + 0.2);
-    haloPuerta.scale.set(w * 2.6, h * 1.9, 1);
-    luzPuerta.position.set(0, 0.004, fin + 1.6);
-    luzPuerta.scale.set(w * 1.9, 4.4, 1);
+    // Pared del fondo, con grosor: dos paños, el dintel y el umbral
+    const { ancho, alto } = p.puerta;
+    const W = PARED_X + 0.8;
+    const lateral = W - ancho / 2;
+    const muro = mergeGeometries([
+      new BoxGeometry(lateral, ALTO_SALA, MURO, 14, 12, 6).translate(-ancho / 2 - lateral / 2, ALTO_SALA / 2, 0),
+      new BoxGeometry(lateral, ALTO_SALA, MURO, 14, 12, 6).translate(ancho / 2 + lateral / 2, ALTO_SALA / 2, 0),
+      new BoxGeometry(ancho, ALTO_SALA - alto, MURO, 10, 4, 6).translate(0, (ALTO_SALA + alto) / 2, 0),
+      new BoxGeometry(ancho, 0.02, MURO, 10, 1, 6).translate(0, 0.01, 0),
+    ]).translate(0, 0, -MURO / 2);
+    pintar(muro, (x, y, z, nn) => {
+      if (nn.z > 0.5) {
+        // Cara de la sala Luz: gris, con el rebote de la puerta alrededor del hueco
+        const fuera = Math.hypot(Math.max(0, Math.abs(x) - ancho / 2), Math.max(0, y - alto));
+        const cerca = suave(1 - fuera / 1.9);
+        const arriba = 1 - 0.75 * suave((y - alto) / (ALTO_SALA - alto));
+        return color(0x3a3c42).multiplyScalar(0.16 + 0.5 * cerca * arriba).add(color(0xffd9a8).multiplyScalar(0.03 * cerca ** 3));
+      }
+      // Jambas, dintel y umbral: la luz de la otra sala los baña desde dentro
+      const dentro = suave(-z / MURO);
+      const k = nn.y < -0.5 ? 0.3 + 0.42 * dentro : nn.y > 0.5 ? 0.42 + 0.45 * dentro : 0.24 + 0.52 * dentro * (0.75 + 0.25 * suave(y / alto));
+      return color(0xe9dcc8).multiplyScalar(k);
+    });
+    pared.geometry.dispose();
+    pared.geometry = muro;
+    puerta.position.z = fin;
+    clara.colocar(SITIOS.map(([x, d]) => [(x * ancho) / 2.1, d]));
+    hueco.scale.set(ancho, alto, 1);
+    hueco.position.set(0, alto / 2, 0);
+    const largoLuz = 4.6;
+    derrame.scale.set(ancho * 2, largoLuz, 1);
+    derrame.position.set(0, 0.005, largoLuz / 2);
   }
 
   const cuadro = new PlaneGeometry(1, 1);
-  const haloPuerta = new Mesh(cuadro, aditivo(luz));
-  const luzPuerta = new Mesh(cuadro, aditivo(luz));
-  luzPuerta.rotation.x = -Math.PI / 2;
-  scene.add(haloPuerta, luzPuerta);
+
+  // ——— Puerta y arranque de la sala siguiente ———
+  const puerta = new Group();
+  const matMuro = new MeshBasicMaterial({ vertexColors: true, dithering: true });
+  const pared = new Mesh<BufferGeometry, MeshBasicMaterial>(cuadro, matMuro);
+  const clara = crearSalaClara(joyas, mancha, planoFoto(1, 1));
+  clara.grupo.position.z = -MURO;
+  const derrame = new Mesh(cuadro, aditivo(texturaDerrame()));
+  derrame.rotation.x = -Math.PI / 2;
+  const hueco = new Mesh(cuadro, opaco); // no se pinta: recoge los clics en el hueco
+  hueco.visible = false;
+  puerta.add(pared, clara.grupo, derrame, hueco);
+  scene.add(puerta);
 
   // ——— Obras ———
   const geoFoto = planoFoto(FW, FH);
@@ -310,21 +354,26 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
       o.charco.scale.set((1.5 + o.w * 0.9) * (0.7 + 0.3 * e), 2.6 * (0.7 + 0.3 * e), 1);
       o.mSop.color.setScalar(0.12 + 0.88 * e);
     });
-    // La puerta se adivina desde las últimas obras y se enciende al llegar
-    const cerca = suave((u - n + 4) / 2.6);
-    const final = suave((u - n + 0.9) / 0.9);
-    haloPuerta.material.color.setScalar(0.07 * cerca + 0.27 * final);
-    luzPuerta.material.color.setScalar(0.06 * cerca + 0.4 * final);
+    // La puerta sale de la oscuridad en las últimas obras; al llegar, la sala Luz se apaga
+    const cerca = suave((u - n + 4.2) / 3);
+    const final = suave((u - n + 1) / 0.9);
+    puerta.visible = cerca > 0;
+    // En penumbra mientras se leen las últimas cartelas, que caen sobre el hueco: luego se enciende
+    const abre = suave((u - n + 0.62) / 0.5);
+    clara.luz(cerca * (0.075 + 0.925 * abre));
+    matMuro.color.setScalar(cerca * (0.3 + 0.7 * abre));
+    derrame.material.color.setScalar(cerca * (0.07 + 0.58 * abre));
+    opaco.color.setScalar(1 - 0.8 * final);
+    matSuelo.color.setScalar(1 - 0.55 * final);
   }
 
   // ——— Cámara ———
-  let aspecto = 1.6;
   const altura = () => CENTRO_Y;
   const destino = new Vector3();
   const normal = new Vector3();
 
-  /** u: lugar · cabeza: giro del ratón (rad) · acercar: 0–1 hacia la obra i. */
-  function dibujar(u: number, cabeza: [number, number], acercar = 0, i = 0) {
+  /** u: lugar · cabeza: giro del ratón (rad) · acercar: 0–1 hacia la obra i · cruce: 0–1 por la puerta. */
+  function dibujar(u: number, cabeza: [number, number], acercar = 0, i = 0, cruce = 0) {
     const m = camara(u, n, p, aspecto, altura);
     cam.position.set(m.x, ALTO_OJOS, m.z);
     cam.rotation.set(m.cabeceo + cabeza[1], m.giro + cabeza[0], 0);
@@ -339,6 +388,12 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
       cam.rotation.y += (o.g.rotation.y - cam.rotation.y) * acercar;
       cam.rotation.x *= 1 - acercar;
     }
+    if (cruce > 0) {
+      // Hasta un paso más allá del umbral, con la vista al frente
+      cam.position.z += (puerta.position.z - MURO - 0.9 - cam.position.z) * cruce;
+      cam.rotation.x *= 1 - cruce;
+      cam.rotation.y *= 1 - cruce;
+    }
     luces(u);
     renderer.render(scene, cam);
   }
@@ -351,6 +406,8 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
   return {
     renderer,
     dibujar,
+    /** Compila los sombreadores sin bloquear el hilo principal, antes del primer fotograma. */
+    compilar: () => renderer.compileAsync(scene, cam),
     tamano(w: number, h: number, dpr: number) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
@@ -363,6 +420,7 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
       if (JSON.stringify(p) !== antes) colocar();
     },
     poner(i: number, par: Par | null) {
+      if (i >= n) return clara.poner(i - n, par?.foto ?? null);
       const o = obras[i];
       const cambia = !!o.mFoto.map !== !!par;
       o.mFoto.map = par?.foto ?? null;
@@ -370,12 +428,19 @@ export function crearEscena(canvas: HTMLCanvasElement, piezas: Pieza[]) {
       o.pieza.visible = o.reflejo.visible = !!par;
       if (cambia) o.mFoto.needsUpdate = o.mRef.needsUpdate = true;
     },
-    /** Obra bajo el puntero (coordenadas en el lienzo, 0–1), o −1. */
+    /** Obra bajo el puntero (coordenadas en el lienzo, 0–1), n si es el hueco de la puerta, o −1. */
     apuntar(x: number, y: number): number {
       punto.set(x * 2 - 1, 1 - y * 2);
       rayo.setFromCamera(punto, cam);
       const hit = rayo.intersectObjects(obras.filter((o) => o.grupo.visible && o.pieza.visible).map((o) => o.pieza), false)[0];
-      return hit ? (hit.object.userData.i as number) : -1;
+      if (hit) return hit.object.userData.i as number;
+      return puerta.visible && rayo.intersectObject(hueco, false).length ? n : -1;
+    },
+    /** Dónde va la cartela: en la pared, a la derecha de la puerta (0–1 del lienzo). */
+    pared(): [number, number] {
+      v.set(p.puerta.ancho / 2 + 0.2, 1.5, 0);
+      puerta.localToWorld(v).project(cam);
+      return [(v.x + 1) / 2, (1 - v.y) / 2];
     },
     /** Rectángulo de la foto i en el lienzo (0–1). */
     marco(i: number): { x: number; y: number; w: number; h: number } {

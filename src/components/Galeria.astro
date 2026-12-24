@@ -3,9 +3,9 @@
 // y se pulsa son las cartelas (enlaces reales a cada ficha, en orden). Solo se muestra si
 // scripts/galeria/vista decide «galeria»; sin JS o sin WebGL queda la cuadrícula.
 import { salas } from '../data/galeria';
-import { cajaDe } from '../lib/galeria';
+import { cajaDe, proporcionDe } from '../lib/galeria';
 import { contarPorSerie, getObra, series, tituloReal, type Serie } from '../lib/obras';
-import { obraPath, routePath, seriePath, type Lang } from '../i18n/routes';
+import { obraPath, routePath, type Lang } from '../i18n/routes';
 import { useTranslations } from '../i18n/ui';
 import { largoVh } from '../scripts/galeria/rail';
 
@@ -21,6 +21,9 @@ const nombre = series[serie].nombre;
 const cuenta = (await contarPorSerie())[serie];
 const obras = await Promise.all(sala.obras.map(async (montaje) => ({ montaje, obra: await getObra(montaje.id), caja: await cajaDe(await getObra(montaje.id), montaje) })));
 const piezas = obras.map(({ montaje, caja }) => ({ id: montaje.id, modo: montaje.modo, caja }));
+// Lo que se ve por la puerta del final: el arranque de la sala siguiente
+const detras = salas.find((s) => s.serie === sala.siguiente)?.obras ?? [];
+const joyas = await Promise.all(detras.slice(0, 4).map(async ({ id }) => ({ id, proporcion: await proporcionDe(await getObra(id)) })));
 const largo = largoVh({ obras: obras.length, paso: sala.paso });
 ---
 
@@ -31,6 +34,7 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
   data-galeria={serie}
   data-paso={sala.paso}
   data-piezas={JSON.stringify(piezas)}
+  data-joyas={JSON.stringify(joyas)}
   data-sala
   data-header-tone="dark"
 >
@@ -69,16 +73,8 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
       }
     </ol>
 
-    <div class="cierre" data-cierre>
-      <p class="cierre-titulo font-display">{t('gallery.end')} {nombre}</p>
-      <ul role="list">
-        {sala.siguiente && (
-          <li><a class="btn" href={seriePath(sala.siguiente, lang)}>{t('gallery.next')}: {series[sala.siguiente].nombre}</a></li>
-        )}
-        <li><a class:list={sala.siguiente ? 'link' : 'btn'} href={`${routePath('obras', lang)}?vista=cuadricula`} data-ver-todas>{t('gallery.all')}</a></li>
-        <li><a class="link" href={routePath('home', lang)}>{t('gallery.home')}</a></li>
-      </ul>
-    </div>
+    {/* Cartela en la pared, junto a la puerta (en vertical, sobre el umbral) */}
+    <a class="cierre font-display" href={`${routePath('obras', lang)}?vista=cuadricula`} data-cierre>{t('gallery.all')}</a>
   </div>
 </section>
 
@@ -221,38 +217,28 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     text-decoration-thickness: 2px;
   }
 
+  /* Placa de museo: fondo sólido, así el texto no depende de lo que haya detrás */
   .cierre {
-    inset: 50% auto auto 50%;
-    width: min(17rem, 100% - 2rem);
-    transform: translate(-50%, -50%);
-    text-align: center;
-  }
-
-  .cierre-titulo {
-    text-wrap: balance;
-    font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
-    font-weight: 650;
-    font-stretch: 114%;
-    line-height: 1.1;
-  }
-
-  .cierre ul {
+    left: 50%;
+    bottom: clamp(1rem, 2.6vh, 1.75rem);
     display: grid;
-    justify-items: center;
-    gap: 1rem;
-    margin-top: 1.5rem;
-  }
-
-  .cierre .btn {
+    align-items: center;
+    min-height: 3rem;
+    padding: 0.7rem 1.15rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    font-stretch: 108%;
+    line-height: 1.25;
+    white-space: nowrap;
     background: theme('colors.pared');
     color: theme('colors.grafito');
+    transform: translateX(-50%);
   }
 
-  .cierre .link {
-    color: inherit;
-    text-decoration-color: currentColor;
-    display: inline-block;
-    padding-block: 0.4rem;
+  .cierre:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
   }
 
   /* .velo los haría relativos */
@@ -279,20 +265,10 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     pointer-events: none;
   }
 
-  /* Móvil en horizontal: el cierre cabe entero bajo la cabecera */
-  @media (max-height: 480px) {
-    .cierre {
-      top: 60%;
-    }
-
-    .cierre-titulo {
-      font-size: 1.5rem;
-    }
-
-    .cierre ul {
-      gap: 0.5rem;
-      margin-top: 0.75rem;
-    }
+  /* Al cruzar la puerta no queda nada por delante */
+  .escena[data-cruzando] :is(.barra, .cierre) {
+    opacity: 0;
+    transition: opacity 180ms ease-out;
   }
 
   @media (min-width: 768px) {
@@ -321,6 +297,30 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
 
     .a-la-izquierda a {
       margin-left: auto;
+    }
+  }
+
+  /* Con sitio al lado de la puerta, la placa cuelga de la pared: index.ts fija --x y --y */
+  @media (min-aspect-ratio: 5/4) {
+    .cierre {
+      left: 0;
+      top: 0;
+      bottom: auto;
+      width: max-content;
+      max-width: calc(100vw - var(--x, 60vw) - 1.5rem);
+      white-space: normal;
+      text-wrap: balance;
+      transform: translate(var(--x, 60vw), var(--y, 40vh)) translateY(-50%);
+    }
+  }
+
+  /* Móvil en horizontal: la placa baja, lejos del botón de arriba */
+  @media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+    .cierre {
+      min-height: 2.75rem;
+      padding: 0.5rem 0.9rem;
+      font-size: 1rem;
+      transform: translate(var(--x, 60vw), 62vh) translateY(-50%);
     }
   }
 
