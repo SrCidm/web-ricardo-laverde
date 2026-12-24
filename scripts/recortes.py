@@ -18,11 +18,12 @@ RAIZ = Path(__file__).resolve().parent.parent
 ISNET, BIREF = 'isnet-general-use', 'birefnet-general'
 # isnet conserva la transparencia del metacrilato; birefnet, el contorno entero de las piezas
 # opacas. Donde uno se deja algo se suma el otro, en toda la foto o solo en una zona (x0, y0,
-# x1, y1): los calados de RL-06, el borde derecho de RL-52 y la cuchara de RL-51.
+# x1, y1): los calados de RL-06 y la cuchara de RL-51. En RL-52 se quita además el papel que se
+# ve por el hueco del aro, indicado con un punto de dentro (x, y).
 JOYAS = {
     '01': (ISNET,), '02': (BIREF,), '03': (BIREF,), '04': (ISNET,), '05': (BIREF,), '06': (BIREF, ISNET),
     '07': (ISNET,), '11': (BIREF,), '16': (BIREF,), '49': (ISNET,), '51': (ISNET, BIREF, (350, 210, 710, 600)),
-    '52': (BIREF, ISNET, (738, 215, 800, 345)), '61': (BIREF,), '62': (BIREF,), '67': (ISNET,),
+    '52': (ISNET, BIREF, (410, 280)), '61': (BIREF,), '62': (BIREF,), '67': (ISNET,),
 }
 # Fotografiados de frente sobre negro: se sigue el contorno de su marco. Los tomados en
 # escorzo no están aquí: van en la galería como foto entera, enmarcada.
@@ -52,12 +53,20 @@ def guardar(num, foto, a, margen, **opciones):
 def joya(num, base, otro=None, zona=None):
     foto = foto_de(num)
     a = alfa(foto, base).copy()
-    if otro:
+    if zona and len(zona) == 2:
+        b = alfa(foto, otro)
+        huecos, _ = ndimage.label(b < 128)
+        hueco = ndimage.binary_dilation(huecos == huecos[zona[1], zona[0]], iterations=2)
+        a = np.where(hueco, np.minimum(a, b), a)
+    elif otro:
         b = alfa(foto, otro)
         mas = np.where(b > 235, np.maximum(a, b), a)
         x0, y0, x1, y1 = zona or (0, 0, foto.width, foto.height)
         a[y0:y1, x0:x1] = mas[y0:y1, x0:x1]
     a[a < 8] = 0
+    # Fuera motas sueltas: descuadrarían el encuadre
+    manchas, _ = ndimage.label(a > 0)
+    a[np.bincount(manchas.ravel())[manchas] < 400] = 0
     guardar(num, foto, a, 6, lossless=True)
 
 
