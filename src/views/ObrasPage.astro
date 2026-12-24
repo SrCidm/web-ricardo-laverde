@@ -2,10 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import ObraGrid from '../components/ObraGrid.astro';
 import Galeria from '../components/Galeria.astro';
-import { salas } from '../data/galeria';
 import { fondosObras } from '../data/fondos';
 import type { Lang } from '../i18n/routes';
-import { series } from '../lib/obras';
 import { useTranslations } from '../i18n/ui';
 
 interface Props {
@@ -14,9 +12,6 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useTranslations(lang);
-// La galería abre en la primera sala que se puede recorrer
-const recorribles = salas.filter((s) => s.recorrible);
-const [sala] = recorribles;
 
 const copy = {
   es: {
@@ -35,7 +30,7 @@ const copy = {
 <Layout title={copy.title} description={copy.description} lang={lang} page="obras" fondos={fondosObras}>
   <h1 class="sr-only solo-galeria">{t('works.title')}</h1>
   {/* Antes de pintar: ¿galería o cuadrícula? URL → preferencia guardada → capacidad */}
-  <script is:inline define:vars={{ con: recorribles.map((s) => s.serie) }}>
+  <script is:inline>
     (() => {
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       // Aquí solo lo barato: crear un contexto WebGL cuesta decenas de ms y bloquea el pintado.
@@ -53,8 +48,8 @@ const copy = {
         const pedida = q.get('vista');
         if (pedida === 'cuadricula') return 'cuadricula';
         if (pedida === 'galeria') return quiza ? 'galeria' : 'cuadricula';
-        // Una serie que aún no tiene sala se ve en la cuadrícula, filtrada
-        if (q.get('serie') && !con.includes(q.get('serie'))) return 'cuadricula';
+        // Una entrada del historial vuelve a la vista que tenía, no a la preferencia
+        if (history.state?.v === 'galeria' && quiza) return 'galeria';
         try {
           if (localStorage.getItem('vista-obras') === 'cuadricula') return 'cuadricula';
         } catch {}
@@ -64,13 +59,13 @@ const copy = {
       document.documentElement.dataset.vista = decidir();
     })();
   </script>
-  <Galeria lang={lang} serie={sala.serie} />
+  <Galeria lang={lang} />
 
   <section data-cuadricula class="vista-cuadricula wrap pb-24 pt-28 md:pb-32 md:pt-40" aria-labelledby="page-title">
     <header class="velo mb-8 md:mb-10">
       <h1 id="page-title" class="page-title" tabindex="-1">{t('works.title')}</h1>
       <p class="lede mt-4">{t('works.subtitle')}</p>
-      <button type="button" class="btn mt-6" data-ver="galeria">{t('gallery.enter')} {series[sala.serie].nombre}</button>
+      <button type="button" class="btn mt-6" data-ver="galeria">{t('gallery.enter')}</button>
     </header>
     <ObraGrid lang={lang} />
   </section>

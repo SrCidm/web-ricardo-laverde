@@ -1,40 +1,57 @@
 ---
-// Galería 3D: una sala que se recorre con el scroll. El lienzo es decorativo; lo que se lee
-// y se pulsa son las cartelas (enlaces reales a cada ficha, en orden). Solo se muestra si
-// scripts/galeria/vista decide «galeria»; sin JS o sin WebGL queda la cuadrícula.
+// Galería 3D: cuatro salas que se recorren con el scroll, cada una con su puerta. El lienzo es
+// decorativo; lo que se lee y se pulsa son las cartelas (enlaces reales a cada ficha, en orden),
+// las placas de las puertas y el plano. Solo se muestra si scripts/galeria/vista decide
+// «galeria»; sin JS o sin WebGL queda la cuadrícula.
 import { salas } from '../data/galeria';
-import { cajaDe, proporcionDe } from '../lib/galeria';
-import { contarPorSerie, getObra, series, tituloReal, type Serie } from '../lib/obras';
-import { obraPath, routePath, type Lang } from '../i18n/routes';
+import { velo } from '../lib/color';
+import { cajaDe, proporcionDe, TODAS } from '../lib/galeria';
+import { contarPorSerie, getObra, series, tituloReal } from '../lib/obras';
+import { obraPath, routePath, seriePath, type Lang } from '../i18n/routes';
 import { useTranslations } from '../i18n/ui';
-import { largoVh } from '../scripts/galeria/rail';
+import { largoVh, paradasDe } from '../scripts/galeria/rail';
 
 interface Props {
   lang: Lang;
-  serie: Serie;
 }
 
-const { lang, serie } = Astro.props;
+const { lang } = Astro.props;
 const t = useTranslations(lang);
-const sala = salas.find((s) => s.serie === serie)!;
-const nombre = series[serie].nombre;
-const cuenta = (await contarPorSerie())[serie];
-const obras = await Promise.all(sala.obras.map(async (montaje) => ({ montaje, obra: await getObra(montaje.id), caja: await cajaDe(await getObra(montaje.id), montaje) })));
-const piezas = obras.map(({ montaje, caja }) => ({ id: montaje.id, modo: montaje.modo, caja }));
-// Lo que se ve por la puerta del final: el arranque de la sala siguiente
-const detras = salas.find((s) => s.serie === sala.siguiente)?.obras ?? [];
-const joyas = await Promise.all(detras.slice(0, 4).map(async ({ id }) => ({ id, proporcion: await proporcionDe(await getObra(id)) })));
-const largo = largoVh({ obras: obras.length, paso: sala.paso });
+const cuenta = await contarPorSerie();
+const recorrido = await Promise.all(
+  salas.map(async (sala, k) => {
+    const obras = await Promise.all(sala.obras.map(async (montaje) => ({ montaje, obra: await getObra(montaje.id) })));
+    const { serie, paso, porParada, tono } = sala;
+    const siguiente = salas[k + 1]?.serie;
+    return {
+      ...sala,
+      obras,
+      nombre: series[serie].nombre,
+      largo: largoVh({ paradas: paradasDe(obras.length, porParada), paso }),
+      siguiente,
+      datos: {
+        serie,
+        paso,
+        porParada,
+        tono,
+        piezas: await Promise.all(
+          obras.map(async ({ montaje, obra }) => ({ id: montaje.id, modo: montaje.modo, proporcion: await proporcionDe(obra, montaje), caja: await cajaDe(obra, montaje) })),
+        ),
+      },
+    };
+  }),
+);
+const veloGris = await velo([48, 53, 59], 0.86);
 ---
 
 <section
   class="galeria"
-  style={`--largo:${largo}`}
-  aria-labelledby="sala-titulo"
-  data-galeria={serie}
-  data-paso={sala.paso}
-  data-piezas={JSON.stringify(piezas)}
-  data-joyas={JSON.stringify(joyas)}
+  style={`--largo:${recorrido[0].largo};--velo-gris:${veloGris}`}
+  aria-label={t('gallery.title')}
+  data-galeria={recorrido[0].serie}
+  data-tono={recorrido[0].tono}
+  data-salas={JSON.stringify(recorrido.map((s) => s.datos))}
+  data-todas={JSON.stringify(TODAS)}
   data-sala
   data-header-tone="dark"
 >
@@ -42,41 +59,97 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     <canvas class="lienzo" aria-hidden="true"></canvas>
 
     <div class="barra wrap">
-      <p class="posicion tabular" data-posicion data-de={t('gallery.of')} data-sala-nombre={nombre}>{nombre}</p>
+      <p class="posicion tabular" data-posicion data-de={t('gallery.of')}>{recorrido[0].nombre}</p>
       <button type="button" class="boton-vista font-display" data-ver="cuadricula">{t('gallery.toGrid')}</button>
     </div>
 
-    {/* Visible desde el HTML: se lee mientras carga la sala */}
-    <div class="entrada velo wrap" data-entrada data-activa>
-      <h2 id="sala-titulo" class="font-display">{nombre}</h2>
-      <p>{cuenta} {t('works.count')}. {t('gallery.hint')}</p>
-    </div>
+    {/* Los textos de las cuatro salas están en el HTML; se muestran los de la que se recorre */}
+    {
+      recorrido.map(({ serie, nombre, porParada, tono, largo, obras, siguiente }, k) => (
+        <div class:list={['textos', porParada === 2 && 'de-dos']} data-textos={serie} data-nombre={nombre} data-tono={tono} data-largo={largo} hidden={k > 0}>
+          {/* Visible desde el HTML: se lee mientras carga la sala */}
+          <div class="entrada velo wrap" data-entrada data-activa>
+            <h2 class="font-display" tabindex="-1">{nombre}</h2>
+            <p>
+              {cuenta[serie]} {t('works.count')}. {t('gallery.hint')}
+            </p>
+          </div>
 
-    <ol class="cartelas" role="list">
-      {
-        obras.map(({ obra }, i) => {
-          const titulo = tituloReal(obra, lang);
-          const { numero, anio, tecnica, medidas } = obra.data;
-          const datos = [anio, tecnica, medidas?.trim()].filter(Boolean);
-          return (
-            <li class:list={['cartela velo', i % 2 ? 'a-la-izquierda' : 'a-la-derecha']} data-cartela={i}>
-              <a href={obraPath(obra.id, lang)}>
-                <span class="cartela-titulo font-display">{titulo || numero}</span>
-                {titulo && <span class="cartela-dato">{numero}</span>}
-                <span class="cartela-dato">{lang === 'es' ? `Serie ${nombre}` : `${nombre} series`}</span>
-                {datos.map((d) => <span class="cartela-dato">{d}</span>)}
-                <span class="cartela-ver font-display">{t('gallery.open')}</span>
+          <ol class="cartelas" role="list">
+            {obras.map(({ obra }, i) => {
+              const titulo = tituloReal(obra, lang);
+              const { numero, anio, tecnica, medidas } = obra.data;
+              const datos = [anio, tecnica, medidas?.trim()].filter(Boolean);
+              return (
+                <li class:list={['cartela velo', i % 2 ? 'obra-derecha' : 'obra-izquierda']} data-cartela={i}>
+                  <a href={obraPath(obra.id, lang)}>
+                    <span class="cartela-titulo font-display">{titulo || numero}</span>
+                    {titulo && <span class="cartela-dato">{numero}</span>}
+                    {porParada === 1 && <span class="cartela-dato">{lang === 'es' ? `Serie ${nombre}` : `${nombre} series`}</span>}
+                    {datos.map((d) => (
+                      <span class="cartela-dato">{d}</span>
+                    ))}
+                    <span class="cartela-ver font-display">{t('gallery.open')}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+
+          {/* Placa en la pared, junto a la puerta (en vertical, sobre el umbral) */}
+          <a class="cierre font-display" href={siguiente ? seriePath(siguiente, lang) : `${routePath('obras', lang)}?vista=cuadricula`} data-cierre>
+            {siguiente ? `${t('gallery.next')} ${series[siguiente].nombre}` : t('gallery.all')}
+          </a>
+        </div>
+      ))
+    }
+
+    {/* Plano: las cuatro salas en fila, unidas por sus puertas */}
+    <nav class="plano" aria-label={t('gallery.map')}>
+      <ol role="list">
+        {
+          recorrido.map(({ serie, nombre }, k) => (
+            <li>
+              <a href={seriePath(serie, lang)} data-ir={serie} aria-current={k ? undefined : 'true'}>
+                {nombre}
               </a>
             </li>
-          );
-        })
-      }
-    </ol>
-
-    {/* Cartela en la pared, junto a la puerta (en vertical, sobre el umbral) */}
-    <a class="cierre font-display" href={`${routePath('obras', lang)}?vista=cuadricula`} data-cierre>{t('gallery.all')}</a>
+          ))
+        }
+      </ol>
+    </nav>
   </div>
 </section>
+
+{/* Antes de pintar: los textos, el largo y el tono de la sala que pide la URL */}
+<script is:inline>
+  (() => {
+    const s = document.querySelector('[data-galeria]');
+    const textos = [...s.querySelectorAll('[data-textos]')];
+    window.__salas = {
+      deUrl() {
+        const q = new URLSearchParams(location.search).get('serie');
+        return (textos.find((t) => t.dataset.textos === q) ?? textos[0]).dataset.textos;
+      },
+      poner(serie) {
+        for (const t of textos) {
+          t.hidden = t.dataset.textos !== serie;
+          if (t.hidden) continue;
+          s.dataset.galeria = serie;
+          s.dataset.tono = t.dataset.tono;
+          s.dataset.headerTone = t.dataset.tono === 'claro' ? 'light' : 'dark';
+          s.style.setProperty('--largo', t.dataset.largo);
+          s.querySelector('[data-posicion]').textContent = t.dataset.nombre;
+        }
+        for (const a of s.querySelectorAll('[data-ir]')) {
+          if (a.dataset.ir === serie) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
+        }
+      },
+    };
+    window.__salas.poner(window.__salas.deUrl());
+  })();
+</script>
 
 <style>
   .galeria {
@@ -84,9 +157,27 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     position: relative;
     height: calc(100vh + var(--largo) * 1vh);
     height: calc(100lvh + var(--largo) * 1vh);
-    background: theme('colors.noche');
-    color: theme('colors.pared');
+    background: var(--fondo);
+    color: var(--texto);
+    --fondo: theme('colors.noche');
+    --texto: theme('colors.pared');
+    --placa: theme('colors.pared');
+    --placa-texto: theme('colors.grafito');
     --velo: var(--velo-noche);
+    --plano: 3.25rem; /* alto del plano de abajo */
+  }
+
+  .galeria[data-galeria='laminas'] {
+    --fondo: #24282d;
+    --velo: var(--velo-gris);
+  }
+
+  .galeria[data-tono='claro'] {
+    --fondo: theme('colors.pared');
+    --texto: theme('colors.grafito');
+    --placa: theme('colors.grafito');
+    --placa-texto: theme('colors.pared');
+    --velo: var(--velo-pared);
   }
 
   :global(html[data-vista='galeria']) .galeria {
@@ -105,6 +196,14 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     outline-color: theme('colors.agua');
   }
 
+  .galeria[data-tono='claro'] .escena :global(:focus-visible) {
+    outline-color: theme('colors.led');
+  }
+
+  .textos[hidden] {
+    display: none;
+  }
+
   .lienzo {
     position: absolute;
     z-index: -2; /* debajo de los velos (-1) */
@@ -117,6 +216,12 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
 
   .escena[data-lista] .lienzo {
     opacity: 1;
+  }
+
+  /* Salto con el plano: se apaga una sala y se enciende la otra */
+  .escena[data-saltando] .lienzo {
+    opacity: 0;
+    transition-duration: 160ms;
   }
 
   .escena[data-apunta] {
@@ -138,7 +243,14 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     margin-left: -0.75rem;
     font-size: 1rem;
     white-space: nowrap;
-    background: theme('colors.noche');
+    background: var(--fondo);
+  }
+
+  @media (max-width: 359px) {
+    .posicion {
+      white-space: normal;
+      line-height: 1.2;
+    }
   }
 
   .boton-vista {
@@ -147,8 +259,8 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     white-space: nowrap;
     font-weight: 550;
     font-stretch: 108%;
-    background: theme('colors.pared');
-    color: theme('colors.grafito');
+    background: var(--placa);
+    color: var(--placa-texto);
   }
 
   .boton-vista:active {
@@ -166,13 +278,17 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
   }
 
   .entrada {
-    inset: auto 0 clamp(2rem, 9vh, 6rem);
+    inset: auto 0 calc(var(--plano) + clamp(1.75rem, 6vh, 4rem));
   }
 
   .entrada h2 {
-    font-size: clamp(3.25rem, 2rem + 6vw, 6rem);
+    font-size: clamp(2.5rem, min(12.6vw, 2rem + 6vw), 6rem);
     font-stretch: 125%;
     color: inherit;
+  }
+
+  .entrada h2:focus {
+    outline: none;
   }
 
   .entrada p {
@@ -182,7 +298,7 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
   .cartela {
     left: 1rem;
     right: 1rem;
-    bottom: clamp(1.25rem, 5vh, 3rem);
+    bottom: calc(var(--plano) + clamp(1.25rem, 4vh, 2.5rem));
   }
 
   .cartela a {
@@ -204,6 +320,31 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     line-height: 1.5;
   }
 
+  /* De dos en dos: cada cartela, bajo su obra. index.ts fija --x y --y */
+  .de-dos .cartela {
+    inset: 0 auto auto 0;
+    width: max-content;
+    max-width: 44vw;
+    transform: translate(calc(var(--x, 25vw) - 50%), var(--y, 70vh));
+  }
+
+  .de-dos .cartela a {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .de-dos .cartela-titulo {
+    font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+  }
+
+  .de-dos .cartela-ver {
+    margin-top: 0.15rem;
+  }
+
+  .de-dos .cartela.velo::before {
+    inset: -1rem -2rem;
+  }
+
   .cartela-ver {
     margin-top: 0.6rem;
     font-weight: 550;
@@ -220,7 +361,7 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
   /* Placa de museo: fondo sólido, así el texto no depende de lo que haya detrás */
   .cierre {
     left: 50%;
-    bottom: clamp(1rem, 2.6vh, 1.75rem);
+    bottom: calc(var(--plano) + clamp(1.25rem, 3vh, 2rem));
     display: grid;
     align-items: center;
     min-height: 3rem;
@@ -230,8 +371,8 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     font-stretch: 108%;
     line-height: 1.25;
     white-space: nowrap;
-    background: theme('colors.pared');
-    color: theme('colors.grafito');
+    background: var(--placa);
+    color: var(--placa-texto);
     transform: translateX(-50%);
   }
 
@@ -251,6 +392,62 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
     inset: -2.5rem -4rem;
   }
 
+  /* ——— Plano ——— */
+  .plano {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: center;
+    padding: 0 0.5rem 0.5rem;
+    pointer-events: none;
+  }
+
+  .plano ol {
+    display: flex;
+    background: var(--fondo);
+    border: 2px solid var(--texto);
+    pointer-events: auto;
+  }
+
+  .plano li {
+    position: relative;
+  }
+
+  /* Muro entre dos salas, con el hueco de la puerta en medio */
+  .plano li + li::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0 auto 0 -1px;
+    width: 2px;
+    background: linear-gradient(var(--texto) 30%, transparent 30% 70%, var(--texto) 70%);
+  }
+
+  .plano a {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    padding-inline: clamp(0.6rem, 2.6vw, 1.35rem);
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .plano a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  .plano a[aria-current] {
+    background: var(--texto);
+    color: var(--fondo);
+  }
+
+  .plano a:focus-visible {
+    position: relative;
+    z-index: 2;
+    outline-offset: 2px;
+  }
+
   .escena :global([data-activa]) {
     opacity: 1;
     pointer-events: auto;
@@ -266,7 +463,7 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
   }
 
   /* Al cruzar la puerta no queda nada por delante */
-  .escena[data-cruzando] :is(.barra, .cierre) {
+  .escena[data-cruzando] :is(.barra, .cierre, .plano) {
     opacity: 0;
     transition: opacity 180ms ease-out;
   }
@@ -278,24 +475,29 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
   }
 
   @media (min-aspect-ratio: 95/100) {
-    .cartela {
+    .textos:not(.de-dos) .cartela {
       width: min(15rem, 36vw);
       bottom: auto;
       top: 58%;
     }
 
+    /* Por debajo de la caja de luz vecina, que asoma a esa altura */
+    .galeria[data-galeria='laminas'] .cartela {
+      top: 66%;
+    }
+
     /* La obra está a la izquierda: la cartela, a la derecha (y al revés) */
-    .cartela.a-la-derecha {
+    .textos:not(.de-dos) .cartela.obra-izquierda {
       left: 61%;
       right: auto;
     }
 
-    .cartela.a-la-izquierda {
+    .textos:not(.de-dos) .cartela.obra-derecha {
       left: auto;
       right: 61%;
     }
 
-    .a-la-izquierda a {
+    .textos:not(.de-dos) .obra-derecha a {
       margin-left: auto;
     }
   }
@@ -316,6 +518,23 @@ const largo = largoVh({ obras: obras.length, paso: sala.paso });
 
   /* Móvil en horizontal: la placa baja, lejos del botón de arriba */
   @media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+    .textos:not(.de-dos) .cartela {
+      top: 42%;
+    }
+
+    .galeria[data-galeria='laminas'] .cartela {
+      top: auto;
+      bottom: calc(var(--plano) + 0.75rem);
+    }
+
+    .galeria[data-galeria='laminas'] .cartela-titulo {
+      font-size: 1.5rem;
+    }
+
+    .de-dos .cartela-titulo {
+      font-size: 1.25rem;
+    }
+
     .cierre {
       min-height: 2.75rem;
       padding: 0.5rem 0.9rem;

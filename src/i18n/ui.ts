@@ -29,7 +29,10 @@ export const ui = {
     'works.count': 'obras',
     'works.medidas.consultar': 'Medidas a consultar',
 
-    'gallery.enter': 'Recorrer la sala',
+    'gallery.title': 'Galería',
+    'gallery.enter': 'Recorrer la galería',
+    'gallery.map': 'Salas de la galería',
+    'gallery.next': 'Pasar a',
     'gallery.toGrid': 'Ver en cuadrícula',
     'gallery.hint': 'Desliza para recorrer la sala.',
     'gallery.of': 'de',
@@ -74,7 +77,10 @@ export const ui = {
     'works.count': 'works',
     'works.medidas.consultar': 'Dimensions on request',
 
-    'gallery.enter': 'Walk through the room:',
+    'gallery.title': 'Gallery',
+    'gallery.enter': 'Walk through the gallery',
+    'gallery.map': 'Gallery rooms',
+    'gallery.next': 'Go on to',
     'gallery.toGrid': 'View as grid',
     'gallery.hint': 'Scroll to walk through the room.',
     'gallery.of': 'of',
