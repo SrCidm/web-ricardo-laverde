@@ -27,7 +27,6 @@ export const ui = {
     'works.filter': 'Filtrar por serie',
     'works.filter.all': 'Todas',
     'works.count': 'obras',
-    'works.otherView': 'Otra vista de',
     'works.medidas.consultar': 'Medidas a consultar',
 
     'gallery.enter': 'Recorrer la sala',
@@ -73,7 +72,6 @@ export const ui = {
     'works.filter': 'Filter by series',
     'works.filter.all': 'All',
     'works.count': 'works',
-    'works.otherView': 'Another view of',
     'works.medidas.consultar': 'Dimensions on request',
 
     'gallery.enter': 'Walk through the room:',

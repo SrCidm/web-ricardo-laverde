@@ -17,7 +17,7 @@ interface Props {
 
 const { obra, lang } = Astro.props;
 const t = useTranslations(lang);
-const { numero, serie, anio, tecnica, vista_de, video, imagenes } = obra.data;
+const { numero, serie, anio, tecnica, video, imagenes } = obra.data;
 const oscura = serie === 'luz';
 const nombreSerie = series[serie].nombre;
 const titulo = tituloReal(obra, lang);
@@ -53,7 +53,6 @@ const description = lang === 'es' ? `${alt}. Escultura de Ricardo Laverde Laguna
         <ul role="list">
           {titulo && <li>{numero}</li>}
           <li><a class="link" href={seriePath(serie, lang)}>{lang === 'es' ? `Serie ${nombreSerie}` : `${nombreSerie} series`}</a></li>
-          {vista_de && <li>{t('works.otherView')} <a class="link" href={obraPath(vista_de, lang)}>{vista_de.toUpperCase()}</a></li>}
           {anio && <li>{anio}</li>}
           {tecnica && <li>{tecnica}</li>}
           <li>{medidasLabel(obra, lang)}</li>

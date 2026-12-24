@@ -28,12 +28,10 @@ export async function getObra(id: string): Promise<Obra> {
   return obra;
 }
 
-/** Piezas únicas por serie: varias vistas de una misma pieza (vista_de) cuentan como una. */
+/** Obras por serie. */
 export async function contarPorSerie(): Promise<Record<Serie, number>> {
-  const piezas = new Map<string, Serie>();
-  for (const o of await getObras()) piezas.set(o.data.vista_de ?? o.id, o.data.serie);
   const cuenta = { luz: 0, relieves: 0, laminas: 0, orfebreria: 0 } as Record<Serie, number>;
-  for (const serie of piezas.values()) cuenta[serie]++;
+  for (const o of await getObras()) cuenta[o.data.serie]++;
   return cuenta;
 }
 

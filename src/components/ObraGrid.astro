@@ -1,7 +1,6 @@
 ---
 // Índice de obras con filtro por serie. El estado vive en ?serie= (se puede enlazar y
-// funciona con atrás/adelante). Los conteos son piezas únicas: RL-25 es otra vista de
-// RL-26, así que se muestra con su nota pero no suma.
+// funciona con atrás/adelante).
 import ObraPicture from './ObraPicture.astro';
 import { contarPorSerie, getObras, obraAlt, ordenSeries, series } from '../lib/obras';
 import { obraPath, type Lang } from '../i18n/routes';
@@ -48,14 +47,8 @@ const filtros = [
           <span class="obra-caption">
             <span class="obra-num tabular" aria-hidden="true">{obra.data.numero}</span>
             <span class="obra-serie">
-              {obra.data.vista_de ? (
-                <span>{t('works.otherView')} {obra.data.vista_de.toUpperCase()}</span>
-              ) : (
-                <Fragment>
-                  <span class={`swatch swatch-${obra.data.serie}`} aria-hidden="true" />
-                  <span aria-hidden="true">{series[obra.data.serie].nombre}</span>
-                </Fragment>
-              )}
+              <span class={`swatch swatch-${obra.data.serie}`} aria-hidden="true" />
+              <span aria-hidden="true">{series[obra.data.serie].nombre}</span>
             </span>
           </span>
         </a>
